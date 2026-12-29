@@ -6,13 +6,19 @@ Browse your Plex library, pick up the next episode and find where to watch a fil
 
 ## How do I put it on my TV?
 
+[![Install Luma on Apple TV. Open the setup video.](docs/Luma-Setup.jpg)](docs/Luma-Setup.mp4)
+
+**[Watch the setup video (1 min 41 s)](docs/Luma-Setup.mp4)** · [Chapters and tips](docs/VIDEO.md) · [English captions](docs/Luma-Setup.srt)
+
+If GitHub shows a file page, click **Download raw file** and open the MP4 in QuickTime Player.
+
 | What you have | Where to start |
 | --- | --- |
 | A Mac and an AI coding assistant that can run commands | [Copy the installation prompt](AI-INSTALL.md) |
 | A Mac and no coding experience | [Follow the click-by-click instructions](INSTALL.md) |
 | An Apple TV without a Mac | A GitHub account alone can't install Luma. [How a future TestFlight invitation would work](INSTALL.md#without-a-mac) |
 
-This repository is private. Accept the owner's invitation on GitHub with your own account first. The current build uses Xcode. It has no App Store listing or active TestFlight invitation. Apple's free Personal Team builds need a fresh installation every **seven days**. Keep your project folder for that step.
+This repository is private. Accept the owner's invitation on GitHub with your own account first. The current build uses Xcode. It has no App Store listing or active TestFlight invitation. For a free Personal Team, keep the project folder and [press Run again every seven days](INSTALL.md#renew-or-update).
 
 ## First evening with Luma
 

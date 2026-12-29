@@ -1,5 +1,7 @@
 # Install Luma on Apple TV
 
+[Watch the setup video (1 min 41 s)](docs/Luma-Setup.mp4) or [jump to the chapter list](docs/VIDEO.md). The illustrated screens follow the Mac and Plex steps below. Pause the video while Xcode downloads and builds.
+
 **Already have a Mac with a coding assistant?** [Give it this prompt](AI-INSTALL.md) to do the build for you. These instructions work without Terminal or programming experience.
 
 ## Without a Mac

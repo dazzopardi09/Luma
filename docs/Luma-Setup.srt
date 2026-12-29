@@ -1,0 +1,99 @@
+1
+00:00:00,000 --> 00:00:04,950
+For this walkthrough, you’ll need a Mac, an Apple
+TV and a Plex server.
+
+2
+00:00:05,000 --> 00:00:09,450
+Connect all three devices to the same network. Use
+tvOS 18 or later.
+
+3
+00:00:09,500 --> 00:00:14,450
+Install Xcode from the Mac App Store. In Settings
+→ Components, install tvOS.
+
+4
+00:00:14,500 --> 00:00:18,950
+Xcode Settings → Apple Accounts. Add your Apple
+Account. A free one works.
+
+5
+00:00:19,000 --> 00:00:24,950
+Accept your GitHub invite. Open Luma, click Code,
+choose HTTPS and copy the address.
+
+6
+00:00:25,000 --> 00:00:29,950
+Pick Clone Git Repository on Xcode’s welcome
+screen. Paste the GitHub link.
+
+7
+00:00:30,000 --> 00:00:34,950
+Sign in to GitHub if asked. Choose a folder and
+click Clone. Open Luma.xcodeproj.
+
+8
+00:00:35,000 --> 00:00:40,450
+Apple TV Settings → Remotes and Devices → Remote
+App and Devices. Leave it open.
+
+9
+00:00:40,500 --> 00:00:45,450
+In Xcode, open Window → Devices and Simulators.
+Select your Apple TV to pair it.
+
+10
+00:00:45,500 --> 00:00:49,950
+Type the code shown on your TV into Xcode. Wait
+for Connected.
+
+11
+00:00:50,000 --> 00:00:54,950
+Click the blue Luma project, then Luma under
+Targets. Open Signing & Capabilities.
+
+12
+00:00:55,000 --> 00:00:59,950
+Leave automatic signing on. Under Team, choose
+your name or Personal Team.
+
+13
+00:01:00,000 --> 00:01:05,950
+Select your Apple TV as the destination. Click ▶
+and allow a few minutes for the first build.
+
+14
+00:01:06,000 --> 00:01:09,950
+When Luma opens, press the centre of the remote on
+Link Plex.
+
+15
+00:01:10,000 --> 00:01:15,450
+On your phone, sign in at plex.tv/link. Enter your
+code from Luma and approve.
+
+16
+00:01:15,500 --> 00:01:19,950
+Allow local network access if asked. Confirm your
+Plex account and choose your server.
+
+17
+00:01:20,000 --> 00:01:24,950
+Open Services and sound. Tick your apps and select
+Next, or choose Plex only.
+
+18
+00:01:25,000 --> 00:01:30,450
+Choose your speakers, then Save and go Home. Add
+sports or a Shield later in Settings.
+
+19
+00:01:30,500 --> 00:01:34,950
+Highlight a Plex title and press Play/Pause. Press
+Back to return to Luma.
+
+20
+00:01:35,000 --> 00:01:40,950
+Free account? Press Run in Xcode every seven days
+with the same project, team and Apple TV.

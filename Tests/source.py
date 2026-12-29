@@ -32,12 +32,15 @@ for entry in filter(None, entries):
 
 required = {".gitignore", "README.md", "AI-INSTALL.md", "INSTALL.md", "CONTRIBUTING.md",
             "THIRD_PARTY.md", "LICENSE.md", "Info.plist", "build.sh", "fetch.py",
+            "docs/Luma-Setup.mp4", "docs/Luma-Setup.jpg", "docs/Luma-Setup.srt", "docs/VIDEO.md",
             "Luma.xcodeproj/project.pbxproj", "Luma.xcodeproj/xcshareddata/xcschemes/Luma.xcscheme",
             "App/Luma.swift", "App/PlexSportStream.swift", "Core/Player.m", "Branding/Assets.car",
             "Branding/Icon.swift", "Scripts/environment.sh", "Scripts/deps.sh", "Scripts/pair_shield.py", "Tests/SportsPlayer.fixture"}
 require(required <= names, "missing files " + str(required - names))
 allowed = re.compile(r"(?:App/(?!Review\.swift)[^/]+\.swift|Core/[^/]+\.[hm]|Tests/(?!renew\.py)[^/]+\.(?:m|py|swift|sh)|(?:Branding|Scripts)/[^/]+\.sh)")
 pinned = {
+    "docs/Luma-Setup.mp4": "69ad7dfb8513edef16eef6954088b7082b0df061e9336b5683971a18a73c2357",
+    "docs/Luma-Setup.jpg": "6de3a4e3b4f85ff0ad94804874dce714d8c953d88df7a0d472fd59982d8608bd",
     "Branding/Assets.car": "2affead61c3637d1c112ce2aada0cdf1d1910c4b934cf194607628966c6832e0",
     "LICENSE.md": "c0ea4a896d2c8c394b29f9427589996db826cd501c512279ff0ed3ef48fabbe5",
 }
@@ -55,7 +58,7 @@ for name in sorted(names):
         require(not re.search(pattern, body), "private data pattern in " + name)
     if name.endswith(".md"):
         for link in re.findall(r"\]\(([^)#\s]+)(?:#[^)]*)?\)", body):
-            require(link.startswith("https://") or link in names, "broken link " + link)
+            require(link.startswith("https://") or os.path.normpath(os.path.join(os.path.dirname(name), link)) in names, "broken link " + link)
     if name.endswith(".sh"):
         subprocess.run(["/bin/bash", "-n"], input=data, check=True)
 
@@ -72,4 +75,4 @@ require(project.count('LUMA_TRAKT_CLIENT_ID = "";') == 2, "private Trakt configu
 require(project.count('CODE_SIGN_STYLE = "Automatic";') == 2, "automatic signing missing")
 require(project.count("app.lumaplayer.tv.t$(DEVELOPMENT_TEAM)") == 2, "unexpected identifier")
 require("PlexSportStream" in read("Tests/episodes.sh").decode(), "missing episode test dependency")
-print("PASS", len(names), "tracked files. Paths, shell syntax, source references, licence and icon checked.")
+print("PASS", len(names), "tracked files. Paths, shell syntax, source references, licence, icon and setup media checked.")

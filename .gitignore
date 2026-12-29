@@ -46,6 +46,7 @@ __pycache__/
 *.tar.*
 *.mov
 *.mp4
+!/docs/Luma-Setup.mp4
 *.mkv
 *.token
 *.keystore
