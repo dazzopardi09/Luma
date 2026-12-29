@@ -1,0 +1,25 @@
+#!/bin/bash
+# Offline checks. Run from any directory on a Mac with Xcode.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+source Scripts/environment.sh
+ulimit -c 0
+for test in focus watch transport streaming trailers handoff next sports repair episodes; do
+    echo "== $test =="
+    bash "Tests/$test.sh"
+done
+case "${1:-}" in
+    --media)
+        for tool in ffmpeg ffprobe; do
+            command -v "$tool" >/dev/null || { echo "Install $tool to run the optional media checks."; exit 1; }
+        done
+        bash build.sh host
+        bash Tests/captions54.sh
+        for test in seek sync sports-player; do
+            echo "== $test =="
+            python3 -B "Tests/$test.py"
+        done
+        ;;
+    "") ;;
+    *) echo "Usage: bash Tests/run.sh [--media]"; exit 2 ;;
+esac

@@ -1,0 +1,1170 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+		09974F9A60E697465E93BE97 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/TitlePage.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		09B140A43EBFDD8DBEC31CE7 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "net.daringfireball.markdown";
+			path = "INSTALL.md";
+			sourceTree = "SOURCE_ROOT";
+		};
+		09EC77EC6526FBD5B55DF681 = {
+			isa = "PBXBuildFile";
+			fileRef = BA93D105228B7EAE4FFBAF98;
+		};
+		0A1FE8AF7D8E4FF31F5DAB50 = {
+			isa = "PBXBuildFile";
+			fileRef = AA8B47DBBE96D34006E48113;
+		};
+		0B0C687DF8B6B8DC790B519C = {
+			isa = "XCBuildConfiguration";
+			name = "Release";
+			buildSettings = {
+				SDKROOT = "appletvos";
+				SUPPORTED_PLATFORMS = "appletvos";
+				TVOS_DEPLOYMENT_TARGET = "18.0";
+				SWIFT_VERSION = "5.0";
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_COMPILATION_MODE = "wholemodule";
+				CLANG_ENABLE_OBJC_ARC = "YES";
+				CLANG_ENABLE_MODULES = "YES";
+				ENABLE_USER_SCRIPT_SANDBOXING = "NO";
+				GCC_OPTIMIZATION_LEVEL = "2";
+				GCC_C_LANGUAGE_STANDARD = "gnu17";
+			};
+		};
+		0C5C1FF875D2AFBF27852BA2 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/Spotlight.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		0C5F33A6CC98BA5FA053477E = {
+			isa = "PBXBuildFile";
+			fileRef = F29C194A73280F4EA8684735;
+		};
+		0D6E4079E36703EBD37C0072 = {
+			isa = "PBXGroup";
+			children = (
+				B335630551682C19A781AFEB,
+				09B140A43EBFDD8DBEC31CE7,
+				EEFE4BF6F4F97755A9445A0A,
+				67FC4D93BDDF0CE5DFFDC2B8,
+				F29C194A73280F4EA8684735,
+				9AC3B5AD93CBC0305C62F78F,
+				DD96DAEA731A7B5E2FD8F6B2,
+				0F8521CFC30CED1332FB36DE,
+				75C4DA5A019819CC795449BD,
+			);
+			sourceTree = "<group>";
+		};
+		0EC97286E3A2B76086FBEE38 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/NavigationSound.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		0F8521CFC30CED1332FB36DE = {
+			isa = "PBXGroup";
+			children = (
+				9E2180739539C72E2A8F928E,
+				EA5E0F1B0503AC1A7E753471,
+				1CC30E68E9DC345D03741579,
+				9BE2CFA7DAE83AFE6E291658,
+				BBFC4E63975AE77C821FAAA3,
+				23C5B82563F2C6F4FC9EE913,
+				8F54487FEF440E5BACC336DC,
+			);
+			name = "Renderer";
+			sourceTree = "<group>";
+		};
+		0FC69D50C041D1893AD0A4D6 = {
+			isa = "PBXBuildFile";
+			fileRef = 5C830234DE314EDAD4ABC796;
+		};
+		14FCADD20038B2824733185F = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/Streaming.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		1540157EDB7A232D5C3DB4FF = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/TrailerFlow.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		17F04D727BA5B72EDC9AF055 = {
+			isa = "PBXBuildFile";
+			fileRef = 2F1891BA5DEE30FC6844D90D;
+		};
+		1855C501B13E6B59B0E0195C = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/RemoteHold.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		18694277FC34E5CA1CD50767 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/ShieldRemote.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		186D502E636DFD715266B2D3 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/SecondPlayer.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		187B327489003FCA55B00C62 = {
+			isa = "XCConfigurationList";
+			buildConfigurations = (
+				73EBF6644258C120893E685D,
+				0B0C687DF8B6B8DC790B519C,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = "Release";
+		};
+		1958785B102A6D866EB98913 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.c.h";
+			path = "Core/Captions.h";
+			sourceTree = "SOURCE_ROOT";
+		};
+		1B104479E55E37CF8A63CBDF = {
+			isa = "XCBuildConfiguration";
+			name = "Release";
+			buildSettings = {
+				PRODUCT_NAME = "Luma";
+				PRODUCT_BUNDLE_IDENTIFIER = "app.lumaplayer.tv.t$(DEVELOPMENT_TEAM)";
+				CODE_SIGN_STYLE = "Automatic";
+				TARGETED_DEVICE_FAMILY = "3";
+				GENERATE_INFOPLIST_FILE = "NO";
+				INFOPLIST_FILE = "Info.plist";
+				SWIFT_OBJC_BRIDGING_HEADER = "Core/Player.h";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) TrueHDObjectAudio LUMA_HANDOFF";
+				SWIFT_INCLUDE_PATHS = (
+					"$(inherited)",
+					"\"$(SRCROOT)/Vendor/LibTrueHD/TrueHD.xcframework/tvos-arm64/Headers/TrueHD\"",
+				);
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"\"$(SRCROOT)/.build/appletvos/include\"",
+					"\"$(SRCROOT)/Vendor/smb/include\"",
+				);
+				LIBRARY_SEARCH_PATHS = (
+					"$(inherited)",
+					"\"$(SRCROOT)/.build/appletvos/lib\"",
+					"\"$(SRCROOT)/Vendor/LibTrueHD/TrueHD.xcframework/tvos-arm64\"",
+				);
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"\"$(SRCROOT)/Vendor/Libdovi.xcframework/tvos-arm64_arm64e\"",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ltruehd_atmos",
+					"-lsmb2",
+					"-lavformat",
+					"-lavcodec",
+					"-lswresample",
+					"-lavutil",
+					"-lz",
+					"-framework",
+					"Libdovi",
+					"-framework",
+					"Security",
+					"-framework",
+					"Foundation",
+					"-framework",
+					"Accelerate",
+					"-framework",
+					"AudioToolbox",
+					"-framework",
+					"Network",
+				);
+				CURRENT_PROJECT_VERSION = "66";
+				MARKETING_VERSION = "1.0";
+				LUMA_TRAKT_CLIENT_ID = "";
+			};
+		};
+		1CC30E68E9DC345D03741579 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = ".build/Renderer/SpatialSpeakerLayout.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		1F180128ABE4EF14BAC113D6 = {
+			isa = "PBXBuildFile";
+			fileRef = D58D6DEFCA169A4E20151956;
+		};
+		21C3B034B1EE8DCA2B6C2AE8 = {
+			isa = "PBXBuildFile";
+			fileRef = E56C065A1C969AB69F4FC13A;
+		};
+		235457723D23AD9D3A11C67D = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/SportPlayback.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		23AECE74299DD9FF7C8291A2 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "text.script.sh";
+			path = "Scripts/deps.sh";
+			sourceTree = "SOURCE_ROOT";
+		};
+		23B7B8EA3274090388B94C7A = {
+			isa = "PBXBuildFile";
+			fileRef = 8F54487FEF440E5BACC336DC;
+		};
+		23C5B82563F2C6F4FC9EE913 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = ".build/Renderer/PeakLimiter.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		244210E48437B6556980A702 = {
+			isa = "PBXProject";
+			attributes = {
+				BuildIndependentTargetsInParallel = "YES";
+				TargetAttributes = {
+					A172CEDCAE47474B615C54D5 = {
+						ProvisioningStyle = "Automatic";
+					};
+				};
+			};
+			buildConfigurationList = 187B327489003FCA55B00C62;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = "en";
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				"en",
+				"Base",
+			);
+			mainGroup = 0D6E4079E36703EBD37C0072;
+			productRefGroup = 75C4DA5A019819CC795449BD;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A172CEDCAE47474B615C54D5,
+			);
+		};
+		245AEF0A3B7E61794E014DBD = {
+			isa = "PBXBuildFile";
+			fileRef = 14FCADD20038B2824733185F;
+		};
+		25A6634263C1B1F6FC4697A0 = {
+			isa = "PBXSourcesBuildPhase";
+			files = (
+				41182B923042AF91F94CC4DC,
+				73D6434A963C26EAA0AA1EB1,
+				BA869DD49FFDCC7DE0B8665D,
+				E2BE08BEE776BF2B11664CEB,
+				278C0C35818D5F4A76830133,
+				B63112CBE045A5FD8261F1EE,
+				9A02F1335763EA483C289DA3,
+				A413CA9061E79644447F51F8,
+				AF67AF1633D10D9F76BB68B4,
+				CB2765C9B3B66769A6B72C8F,
+				09EC77EC6526FBD5B55DF681,
+				A24E350BB264768A84FEC8EC,
+				5043E3E8FC6C162CA5B603A1,
+				65F38D45017CCA94874A9C57,
+				F0C3BA8649686B79BB62DE58,
+				0FC69D50C041D1893AD0A4D6,
+				4C90B804F8E80B95C99AAD0C,
+				AD82734D7F75485D98842350,
+				61AAB23D8126E82AD61B73CB,
+				FC454EAC6C8BF400B9D126FD,
+				A2D53E5DC4CB541EE0C125E0,
+				0A1FE8AF7D8E4FF31F5DAB50,
+				40E518562301E030D30F1118,
+				F9AF6CDAEDF304CBCA108832,
+				4EB5A4862624CE7B64E36DCF,
+				9D9704447E8758C8EB0F3D6F,
+				C84017E6F1AB0DD8E7159149,
+				21C3B034B1EE8DCA2B6C2AE8,
+				820CD149E93D0F7052A29B1E,
+				5070C853B22D92393FED7602,
+				66DBD76AE9EA1AFEEAF10069,
+				A01ABB7D44EBCE258A9F5C26,
+				58DD7A8116E7CAA091AE1B05,
+				D7478447E154D0D3789B0F2B,
+				17F04D727BA5B72EDC9AF055,
+				400A46CC9CB63AC01718BDF1,
+				2BD68D1BECAE13201B74E039,
+				8052B5FAF74BB94EBCD283B0,
+				1F180128ABE4EF14BAC113D6,
+				7FD2F04838D5D3C5B4E00F59,
+				87FA4F4D3A8FECC49AE7BA88,
+				245AEF0A3B7E61794E014DBD,
+				C0B70DD8D1E6B6196BE9826B,
+				9C46F557DEFDD7B59CBE4C93,
+				71E7BB414ED0919C4F16899D,
+				3420630DA8EDDCAE8F981A03,
+				A916EEF300170939D4A47B9B,
+				965451DEEDC71F276BAF8A50,
+				F03DA1EC02A9A969791F80DD,
+				29B1285ED8F6B4FD86FA221E,
+				7A4D52265A3D04F4DABFC16C,
+				79B75033F3C07B4C210C6715,
+				4155A6BCFFAE0E18B495AE62,
+				401368A49976938CA431FC73,
+				DF0CCDCCE495B253D6756420,
+				580528473B27C5016D39732B,
+				FA9A39E333D5A2BD88B3F21C,
+				F974FCA199F2844F5E8C12FB,
+				43233595A15200379CC0005A,
+				A002C23C233D123CFFB5A667,
+				23B7B8EA3274090388B94C7A,
+				B1D84504F3BFC4446EA48C74,
+			);
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		262BB8D0FE514E89EAC3C955 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/Transport.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		278C0C35818D5F4A76830133 = {
+			isa = "PBXBuildFile";
+			fileRef = CAE90178E2D92D1245C13088;
+		};
+		28CA383A61DF4A7B750EBB60 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/Trailers.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		29B1285ED8F6B4FD86FA221E = {
+			isa = "PBXBuildFile";
+			fileRef = 4D61E04670134C0AECCC6F7C;
+		};
+		2BD68D1BECAE13201B74E039 = {
+			isa = "PBXBuildFile";
+			fileRef = 55F01A5A1ADDF76C13DE1099;
+		};
+		2F1891BA5DEE30FC6844D90D = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/SidebarEditorView.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		31EB62710E8DAA9D8EBB76E8 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/StreamingTabs.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		320C52B9DB28AEDEE4FDCF7D = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.c.h";
+			path = "Core/BurstTimeline.h";
+			sourceTree = "SOURCE_ROOT";
+		};
+		3420630DA8EDDCAE8F981A03 = {
+			isa = "PBXBuildFile";
+			fileRef = 09974F9A60E697465E93BE97;
+		};
+		38BD950DEC800E6B7CB32E77 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/DirectCompanion.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		39DEEF1D1009EB704EDD3257 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/Catalog.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		400A46CC9CB63AC01718BDF1 = {
+			isa = "PBXBuildFile";
+			fileRef = 643C51EC6315544DCD6A4E81;
+		};
+		400AE9AA249BE79A7854D022 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/Screening.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		401368A49976938CA431FC73 = {
+			isa = "PBXBuildFile";
+			fileRef = 536D2210F88290E5D66F9A7E;
+		};
+		40E518562301E030D30F1118 = {
+			isa = "PBXBuildFile";
+			fileRef = 5F13D5FB3ABDFC488EC3E2D4;
+		};
+		41182B923042AF91F94CC4DC = {
+			isa = "PBXBuildFile";
+			fileRef = 6FCF02B47CA85305AA412860;
+		};
+		4155A6BCFFAE0E18B495AE62 = {
+			isa = "PBXBuildFile";
+			fileRef = E1CC04BEDA4F257C700AC8F9;
+		};
+		41D311A605520FC7B8B9A980 = {
+			isa = "PBXResourcesBuildPhase";
+			files = (
+				0C5F33A6CC98BA5FA053477E,
+			);
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		43233595A15200379CC0005A = {
+			isa = "PBXBuildFile";
+			fileRef = BBFC4E63975AE77C821FAAA3;
+		};
+		4419BA2B406D5F9CB31E3B76 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/Loopback.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		4454F90C1FC5D53A3E06E9A5 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/Model.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		4A6E822CB02E239F38101711 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/Navigation.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		4C22169D0A9D428D8484661E = {
+			isa = "XCConfigurationList";
+			buildConfigurations = (
+				B00CCDD09424E369308D67FA,
+				1B104479E55E37CF8A63CBDF,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = "Release";
+		};
+		4C62A82887DF58C0D877243A = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/ResumePolicy.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		4C90B804F8E80B95C99AAD0C = {
+			isa = "PBXBuildFile";
+			fileRef = 4454F90C1FC5D53A3E06E9A5;
+		};
+		4D61E04670134C0AECCC6F7C = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/Trakt.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		4EB5A4862624CE7B64E36DCF = {
+			isa = "PBXBuildFile";
+			fileRef = D89BB6D07AA494054F437BDE;
+		};
+		5043E3E8FC6C162CA5B603A1 = {
+			isa = "PBXBuildFile";
+			fileRef = FBAC95CBC06B9B076625BC26;
+		};
+		5070C853B22D92393FED7602 = {
+			isa = "PBXBuildFile";
+			fileRef = 400AE9AA249BE79A7854D022;
+		};
+		536D2210F88290E5D66F9A7E = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/WatchView.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		55F01A5A1ADDF76C13DE1099 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/SpatialMix.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		580528473B27C5016D39732B = {
+			isa = "PBXBuildFile";
+			fileRef = EA5E0F1B0503AC1A7E753471;
+		};
+		58DD7A8116E7CAA091AE1B05 = {
+			isa = "PBXBuildFile";
+			fileRef = 18694277FC34E5CA1CD50767;
+		};
+		5C830234DE314EDAD4ABC796 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/MediaLink.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		5D8D5CCA2B87E6E462C359AB = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/Family.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		5F13D5FB3ABDFC488EC3E2D4 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/Plex.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		61AAB23D8126E82AD61B73CB = {
+			isa = "PBXBuildFile";
+			fileRef = 0EC97286E3A2B76086FBEE38;
+		};
+		638EB5DDD0644D8D3FA5015F = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.c.h";
+			path = "Core/Player.h";
+			sourceTree = "SOURCE_ROOT";
+		};
+		643C51EC6315544DCD6A4E81 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/Signal.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		64CCC363B4F433CEB3C0CB04 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.c.h";
+			path = "Core/SpatialOutput.h";
+			sourceTree = "SOURCE_ROOT";
+		};
+		65F38D45017CCA94874A9C57 = {
+			isa = "PBXBuildFile";
+			fileRef = 4419BA2B406D5F9CB31E3B76;
+		};
+		66DBD76AE9EA1AFEEAF10069 = {
+			isa = "PBXBuildFile";
+			fileRef = 186D502E636DFD715266B2D3;
+		};
+		675A57F80620873A61F9E35F = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/HandoffFlow.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		67FC4D93BDDF0CE5DFFDC2B8 = {
+			isa = "PBXGroup";
+			children = (
+				B85EF06F02D16380D3B7BB93,
+				B93A4176161738E9F61357C1,
+				320C52B9DB28AEDEE4FDCF7D,
+				1958785B102A6D866EB98913,
+				FA6A9B61DD10F6284AFFF8D3,
+				638EB5DDD0644D8D3FA5015F,
+				FC5B8D664C024BCBEDD3B4C1,
+				6C8FC74CA6D258B0C309F127,
+				64CCC363B4F433CEB3C0CB04,
+			);
+			name = "Core";
+			sourceTree = "<group>";
+		};
+		683655CD50EAB99140FE24A5 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "text.script.python";
+			path = "fetch.py";
+			sourceTree = "SOURCE_ROOT";
+		};
+		69E103AAFF35F794181EEAC7 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/SportsPage.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		6C8FC74CA6D258B0C309F127 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.c.h";
+			path = "Core/Soundtrack.h";
+			sourceTree = "SOURCE_ROOT";
+		};
+		6FCF02B47CA85305AA412860 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/Account.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		71E7BB414ED0919C4F16899D = {
+			isa = "PBXBuildFile";
+			fileRef = B6C38FFC3BDC6EB05F195710;
+		};
+		73D6434A963C26EAA0AA1EB1 = {
+			isa = "PBXBuildFile";
+			fileRef = 39DEEF1D1009EB704EDD3257;
+		};
+		73EBF6644258C120893E685D = {
+			isa = "XCBuildConfiguration";
+			name = "Debug";
+			buildSettings = {
+				SDKROOT = "appletvos";
+				SUPPORTED_PLATFORMS = "appletvos";
+				TVOS_DEPLOYMENT_TARGET = "18.0";
+				SWIFT_VERSION = "5.0";
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_COMPILATION_MODE = "wholemodule";
+				CLANG_ENABLE_OBJC_ARC = "YES";
+				CLANG_ENABLE_MODULES = "YES";
+				ENABLE_USER_SCRIPT_SANDBOXING = "NO";
+				GCC_OPTIMIZATION_LEVEL = "2";
+				GCC_C_LANGUAGE_STANDARD = "gnu17";
+			};
+		};
+		75C4DA5A019819CC795449BD = {
+			isa = "PBXGroup";
+			children = (
+				A8792157CB4F27FB949C035F,
+			);
+			name = "Products";
+			sourceTree = "<group>";
+		};
+		79B75033F3C07B4C210C6715 = {
+			isa = "PBXBuildFile";
+			fileRef = E60745D400CDA3BC91FF867E;
+		};
+		7A4D52265A3D04F4DABFC16C = {
+			isa = "PBXBuildFile";
+			fileRef = 262BB8D0FE514E89EAC3C955;
+		};
+		7CD9B1FA9984D6A22E2580FD = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/StreamingFlow.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		7FD2F04838D5D3C5B4E00F59 = {
+			isa = "PBXBuildFile";
+			fileRef = 69E103AAFF35F794181EEAC7;
+		};
+		8052B5FAF74BB94EBCD283B0 = {
+			isa = "PBXBuildFile";
+			fileRef = 235457723D23AD9D3A11C67D;
+		};
+		820CD149E93D0F7052A29B1E = {
+			isa = "PBXBuildFile";
+			fileRef = 4C62A82887DF58C0D877243A;
+		};
+		87FA4F4D3A8FECC49AE7BA88 = {
+			isa = "PBXBuildFile";
+			fileRef = 0C5C1FF875D2AFBF27852BA2;
+		};
+		8C5832A2D804AA9A3BD9F232 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/HandoffPolicy.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		8F54487FEF440E5BACC336DC = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = ".build/Renderer/ObjectMetadataHold.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		95A4A2CE1911E273C5A7C7AC = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/Luma.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		965451DEEDC71F276BAF8A50 = {
+			isa = "PBXBuildFile";
+			fileRef = A1838A391BBD664E0F02C413;
+		};
+		9A02F1335763EA483C289DA3 = {
+			isa = "PBXBuildFile";
+			fileRef = DDE9EB4FAA6C772575DE2A51;
+		};
+		9AC3B5AD93CBC0305C62F78F = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "text.plist.xml";
+			path = "Info.plist";
+			sourceTree = "SOURCE_ROOT";
+		};
+		9B0BFE87830DB8092EEC5BA2 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/LibraryRepair.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		9BE2CFA7DAE83AFE6E291658 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = ".build/Renderer/ObjectAudioRenderer.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		9C46F557DEFDD7B59CBE4C93 = {
+			isa = "PBXBuildFile";
+			fileRef = 31EB62710E8DAA9D8EBB76E8;
+		};
+		9D9704447E8758C8EB0F3D6F = {
+			isa = "PBXBuildFile";
+			fileRef = 1855C501B13E6B59B0E0195C;
+		};
+		9E2180739539C72E2A8F928E = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = ".build/Renderer/ObjectAudioDecoding.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		A002C23C233D123CFFB5A667 = {
+			isa = "PBXBuildFile";
+			fileRef = 23C5B82563F2C6F4FC9EE913;
+		};
+		A01ABB7D44EBCE258A9F5C26 = {
+			isa = "PBXBuildFile";
+			fileRef = EAC6B944F9E708D591544F3B;
+		};
+		A172CEDCAE47474B615C54D5 = {
+			isa = "PBXNativeTarget";
+			name = "Luma";
+			buildConfigurationList = 4C22169D0A9D428D8484661E;
+			buildPhases = (
+				F93464A48A2B9281080B555F,
+				25A6634263C1B1F6FC4697A0,
+				E2AA269EB967A8853A258BFA,
+				41D311A605520FC7B8B9A980,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			productName = "Luma";
+			productReference = A8792157CB4F27FB949C035F;
+			productType = "com.apple.product-type.application";
+		};
+		A1838A391BBD664E0F02C413 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/TrailerPlayback.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		A24E350BB264768A84FEC8EC = {
+			isa = "PBXBuildFile";
+			fileRef = 9B0BFE87830DB8092EEC5BA2;
+		};
+		A2D53E5DC4CB541EE0C125E0 = {
+			isa = "PBXBuildFile";
+			fileRef = FF4BC754A9ADB436D5D66CC0;
+		};
+		A413CA9061E79644447F51F8 = {
+			isa = "PBXBuildFile";
+			fileRef = 675A57F80620873A61F9E35F;
+		};
+		A74F0478CD9B4C56A8AA315F = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/PlaybackCache.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		A8792157CB4F27FB949C035F = {
+			isa = "PBXFileReference";
+			explicitFileType = "wrapper.application";
+			includeInIndex = 0;
+			path = "Luma.app";
+			sourceTree = "BUILT_PRODUCTS_DIR";
+		};
+		A916EEF300170939D4A47B9B = {
+			isa = "PBXBuildFile";
+			fileRef = 1540157EDB7A232D5C3DB4FF;
+		};
+		AA8B47DBBE96D34006E48113 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/PlaybackPanels.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		AD82734D7F75485D98842350 = {
+			isa = "PBXBuildFile";
+			fileRef = 4A6E822CB02E239F38101711;
+		};
+		AF67AF1633D10D9F76BB68B4 = {
+			isa = "PBXBuildFile";
+			fileRef = D30954BB64C2FE2BE191B3BF;
+		};
+		B00CCDD09424E369308D67FA = {
+			isa = "XCBuildConfiguration";
+			name = "Debug";
+			buildSettings = {
+				PRODUCT_NAME = "Luma";
+				PRODUCT_BUNDLE_IDENTIFIER = "app.lumaplayer.tv.t$(DEVELOPMENT_TEAM)";
+				CODE_SIGN_STYLE = "Automatic";
+				TARGETED_DEVICE_FAMILY = "3";
+				GENERATE_INFOPLIST_FILE = "NO";
+				INFOPLIST_FILE = "Info.plist";
+				SWIFT_OBJC_BRIDGING_HEADER = "Core/Player.h";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) TrueHDObjectAudio LUMA_HANDOFF";
+				SWIFT_INCLUDE_PATHS = (
+					"$(inherited)",
+					"\"$(SRCROOT)/Vendor/LibTrueHD/TrueHD.xcframework/tvos-arm64/Headers/TrueHD\"",
+				);
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"\"$(SRCROOT)/.build/appletvos/include\"",
+					"\"$(SRCROOT)/Vendor/smb/include\"",
+				);
+				LIBRARY_SEARCH_PATHS = (
+					"$(inherited)",
+					"\"$(SRCROOT)/.build/appletvos/lib\"",
+					"\"$(SRCROOT)/Vendor/LibTrueHD/TrueHD.xcframework/tvos-arm64\"",
+				);
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"\"$(SRCROOT)/Vendor/Libdovi.xcframework/tvos-arm64_arm64e\"",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ltruehd_atmos",
+					"-lsmb2",
+					"-lavformat",
+					"-lavcodec",
+					"-lswresample",
+					"-lavutil",
+					"-lz",
+					"-framework",
+					"Libdovi",
+					"-framework",
+					"Security",
+					"-framework",
+					"Foundation",
+					"-framework",
+					"Accelerate",
+					"-framework",
+					"AudioToolbox",
+					"-framework",
+					"Network",
+				);
+				CURRENT_PROJECT_VERSION = "66";
+				MARKETING_VERSION = "1.0";
+				LUMA_TRAKT_CLIENT_ID = "";
+			};
+		};
+		B1D84504F3BFC4446EA48C74 = {
+			isa = "PBXBuildFile";
+			fileRef = B85EF06F02D16380D3B7BB93;
+		};
+		B335630551682C19A781AFEB = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "net.daringfireball.markdown";
+			path = "README.md";
+			sourceTree = "SOURCE_ROOT";
+		};
+		B63112CBE045A5FD8261F1EE = {
+			isa = "PBXBuildFile";
+			fileRef = 5D8D5CCA2B87E6E462C359AB;
+		};
+		B6C38FFC3BDC6EB05F195710 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/TitleActions.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		B85EF06F02D16380D3B7BB93 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.c.objc";
+			path = "Core/Player.m";
+			sourceTree = "SOURCE_ROOT";
+		};
+		B93A4176161738E9F61357C1 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.c.h";
+			path = "Core/Burst.h";
+			sourceTree = "SOURCE_ROOT";
+		};
+		BA869DD49FFDCC7DE0B8665D = {
+			isa = "PBXBuildFile";
+			fileRef = D6D1D0306778CD03AF7052EF;
+		};
+		BA93D105228B7EAE4FFBAF98 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/Library49.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		BBFC4E63975AE77C821FAAA3 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = ".build/Renderer/TrueHDObjectAudioDecoder.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		C0B70DD8D1E6B6196BE9826B = {
+			isa = "PBXBuildFile";
+			fileRef = 7CD9B1FA9984D6A22E2580FD;
+		};
+		C84017E6F1AB0DD8E7159149 = {
+			isa = "PBXBuildFile";
+			fileRef = DD80F7E3FEB24DAE6A5A7C44;
+		};
+		CAE90178E2D92D1245C13088 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/Discovery.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		CB2765C9B3B66769A6B72C8F = {
+			isa = "PBXBuildFile";
+			fileRef = 8C5832A2D804AA9A3BD9F232;
+		};
+		D30954BB64C2FE2BE191B3BF = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/HandoffNetwork.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		D58D6DEFCA169A4E20151956 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/Sports.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		D6D1D0306778CD03AF7052EF = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/Cinema.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		D7478447E154D0D3789B0F2B = {
+			isa = "PBXBuildFile";
+			fileRef = E7CF09799144C204A2325587;
+		};
+		D89BB6D07AA494054F437BDE = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/Recommendations.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		D938E5176A770A5A5C9E6922 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/PlexSportStream.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		DD80F7E3FEB24DAE6A5A7C44 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/Rendition.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		DD96DAEA731A7B5E2FD8F6B2 = {
+			isa = "PBXGroup";
+			children = (
+				23AECE74299DD9FF7C8291A2,
+				683655CD50EAB99140FE24A5,
+			);
+			name = "Build";
+			sourceTree = "<group>";
+		};
+		DDE9EB4FAA6C772575DE2A51 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/FocusLabels.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		DF0CCDCCE495B253D6756420 = {
+			isa = "PBXBuildFile";
+			fileRef = 9E2180739539C72E2A8F928E;
+		};
+		E1CC04BEDA4F257C700AC8F9 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/WatchState.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		E2AA269EB967A8853A258BFA = {
+			isa = "PBXFrameworksBuildPhase";
+			files = (
+			);
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E2BE08BEE776BF2B11664CEB = {
+			isa = "PBXBuildFile";
+			fileRef = 38BD950DEC800E6B7CB32E77;
+		};
+		E56C065A1C969AB69F4FC13A = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/RepairView.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		E60745D400CDA3BC91FF867E = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/WatchChoices.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		E7CF09799144C204A2325587 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/ShieldWire.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		EA5E0F1B0503AC1A7E753471 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = ".build/Renderer/AllocentricPanner.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		EAC6B944F9E708D591544F3B = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/Shelves.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		EEFE4BF6F4F97755A9445A0A = {
+			isa = "PBXGroup";
+			children = (
+				6FCF02B47CA85305AA412860,
+				39DEEF1D1009EB704EDD3257,
+				D6D1D0306778CD03AF7052EF,
+				38BD950DEC800E6B7CB32E77,
+				CAE90178E2D92D1245C13088,
+				5D8D5CCA2B87E6E462C359AB,
+				DDE9EB4FAA6C772575DE2A51,
+				675A57F80620873A61F9E35F,
+				D30954BB64C2FE2BE191B3BF,
+				8C5832A2D804AA9A3BD9F232,
+				BA93D105228B7EAE4FFBAF98,
+				9B0BFE87830DB8092EEC5BA2,
+				FBAC95CBC06B9B076625BC26,
+				4419BA2B406D5F9CB31E3B76,
+				95A4A2CE1911E273C5A7C7AC,
+				5C830234DE314EDAD4ABC796,
+				4454F90C1FC5D53A3E06E9A5,
+				4A6E822CB02E239F38101711,
+				0EC97286E3A2B76086FBEE38,
+				A74F0478CD9B4C56A8AA315F,
+				FF4BC754A9ADB436D5D66CC0,
+				AA8B47DBBE96D34006E48113,
+				5F13D5FB3ABDFC488EC3E2D4,
+				D938E5176A770A5A5C9E6922,
+				D89BB6D07AA494054F437BDE,
+				1855C501B13E6B59B0E0195C,
+				DD80F7E3FEB24DAE6A5A7C44,
+				E56C065A1C969AB69F4FC13A,
+				4C62A82887DF58C0D877243A,
+				400AE9AA249BE79A7854D022,
+				186D502E636DFD715266B2D3,
+				EAC6B944F9E708D591544F3B,
+				18694277FC34E5CA1CD50767,
+				E7CF09799144C204A2325587,
+				2F1891BA5DEE30FC6844D90D,
+				643C51EC6315544DCD6A4E81,
+				55F01A5A1ADDF76C13DE1099,
+				235457723D23AD9D3A11C67D,
+				D58D6DEFCA169A4E20151956,
+				69E103AAFF35F794181EEAC7,
+				0C5C1FF875D2AFBF27852BA2,
+				14FCADD20038B2824733185F,
+				7CD9B1FA9984D6A22E2580FD,
+				31EB62710E8DAA9D8EBB76E8,
+				B6C38FFC3BDC6EB05F195710,
+				09974F9A60E697465E93BE97,
+				1540157EDB7A232D5C3DB4FF,
+				A1838A391BBD664E0F02C413,
+				28CA383A61DF4A7B750EBB60,
+				4D61E04670134C0AECCC6F7C,
+				262BB8D0FE514E89EAC3C955,
+				E60745D400CDA3BC91FF867E,
+				E1CC04BEDA4F257C700AC8F9,
+				536D2210F88290E5D66F9A7E,
+			);
+			name = "App";
+			sourceTree = "<group>";
+		};
+		F03DA1EC02A9A969791F80DD = {
+			isa = "PBXBuildFile";
+			fileRef = 28CA383A61DF4A7B750EBB60;
+		};
+		F0C3BA8649686B79BB62DE58 = {
+			isa = "PBXBuildFile";
+			fileRef = 95A4A2CE1911E273C5A7C7AC;
+		};
+		F29C194A73280F4EA8684735 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "file";
+			path = "Branding/Assets.car";
+			sourceTree = "SOURCE_ROOT";
+		};
+		F93464A48A2B9281080B555F = {
+			isa = "PBXShellScriptBuildPhase";
+			files = (
+			);
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+			name = "Prepare media libraries";
+			alwaysOutOfDate = 1;
+			inputPaths = (
+			);
+			outputPaths = (
+				"$(SRCROOT)/.build/Renderer/ObjectAudioDecoding.swift",
+				"$(SRCROOT)/.build/Renderer/AllocentricPanner.swift",
+				"$(SRCROOT)/.build/Renderer/SpatialSpeakerLayout.swift",
+				"$(SRCROOT)/.build/Renderer/ObjectAudioRenderer.swift",
+				"$(SRCROOT)/.build/Renderer/TrueHDObjectAudioDecoder.swift",
+				"$(SRCROOT)/.build/Renderer/PeakLimiter.swift",
+				"$(SRCROOT)/.build/Renderer/ObjectMetadataHold.swift",
+				"$(SRCROOT)/.build/appletvos/lib/libavformat.a",
+				"$(SRCROOT)/.build/appletvos/lib/libavcodec.a",
+				"$(SRCROOT)/.build/appletvos/lib/libswresample.a",
+				"$(SRCROOT)/.build/appletvos/lib/libavutil.a",
+				"$(SRCROOT)/.build/appletvos/lib/libsmb2.a",
+			);
+			shellPath = "/bin/bash";
+			shellScript = "cd \"$SRCROOT\" && /bin/bash Scripts/deps.sh appletvos\n";
+			showEnvVarsInLog = 0;
+		};
+		F974FCA199F2844F5E8C12FB = {
+			isa = "PBXBuildFile";
+			fileRef = 9BE2CFA7DAE83AFE6E291658;
+		};
+		F9AF6CDAEDF304CBCA108832 = {
+			isa = "PBXBuildFile";
+			fileRef = D938E5176A770A5A5C9E6922;
+		};
+		FA6A9B61DD10F6284AFFF8D3 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.c.h";
+			path = "Core/HTTPRange.h";
+			sourceTree = "SOURCE_ROOT";
+		};
+		FA9A39E333D5A2BD88B3F21C = {
+			isa = "PBXBuildFile";
+			fileRef = 1CC30E68E9DC345D03741579;
+		};
+		FBAC95CBC06B9B076625BC26 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/ListSync.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+		FC454EAC6C8BF400B9D126FD = {
+			isa = "PBXBuildFile";
+			fileRef = A74F0478CD9B4C56A8AA315F;
+		};
+		FC5B8D664C024BCBEDD3B4C1 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.c.h";
+			path = "Core/Share.h";
+			sourceTree = "SOURCE_ROOT";
+		};
+		FF4BC754A9ADB436D5D66CC0 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/PlaybackControls.swift";
+			sourceTree = "SOURCE_ROOT";
+		};
+	};
+	rootObject = 244210E48437B6556980A702;
+}

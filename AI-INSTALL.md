@@ -1,0 +1,52 @@
+# Have an AI assistant install Luma
+
+Use a **Mac** and a coding assistant that can work with local files and run commands, such as Codex or Claude Code. A chat window on a phone alone can't install a tvOS app.
+
+Accept the private GitHub invitation, turn on your Apple TV and connect it to the same home network as the Mac. Keep the remote nearby. Open the assistant on your Mac, copy the whole block below and paste it as one message.
+
+```text
+Help me install Luma on my own Apple TV from the private repository
+https://github.com/dazzopardi09/Luma. Use plain language. Do the work you can
+on this Mac and stop at each step where I need to approve something myself.
+
+1. Check for a compatible Mac, full Xcode, its tvOS component, network access
+   and free disk space. Respect my storage preferences. Show me where the
+   project will go. If Xcode or a component is missing, guide me through
+   installing it from Apple. Don't buy anything or join a paid programme.
+2. Read README.md and INSTALL.md. If I'm already in the right project, reuse
+   it. Otherwise use my authorised GitHub access to clone the exact repository
+   into a new folder. If GitHub denies access, help me check my invitation and
+   account. Don't replace a folder or change existing Git credentials.
+3. Check the source and build scripts before running them. The project uses
+   fetch.py and Scripts/deps.sh to verify and build five dependencies.
+   Run bash build.sh tv for an unsigned preflight. Diagnose failures and show
+   me a concise fix. Stop if a checksum fails. Do not weaken verification,
+   change security settings or install helper services.
+4. Open Luma.xcodeproj in Xcode. Help me select my own Apple Account and Team
+   in Signing & Capabilities with automatic signing. Explain the seven-day
+   limit if I use Personal Team. Keep the team-based bundle identifier stable.
+   I will sign in directly in Xcode and approve any prompts.
+5. Walk me through pairing in Settings > Remotes and Devices > Remote App and
+   Devices on Apple TV, and the device window in Xcode. I will enter the code
+   in Xcode. Confirm the TV name with me. Wait if it is in use. Ask before
+   registering the app, signing or installing. Use the Luma scheme and that
+   physical TV, then Run. If you cannot use the GUI, tell me each click.
+   Never remove or overwrite another person's app.
+6. Confirm Luma actually opened on the TV. An unsigned build alone is not
+   an install. Guide me through Link Plex, plex.tv/link on my phone, selecting
+   my local server, Services and sound, Plex only or my services, choosing my
+   speakers, and Save and go Home. Let me enter all codes and passwords in
+   the official app or site. Never ask me to paste them or tokens into chat.
+7. Ask me to select a test title. Check playback, pause, resume and Back with
+   me. Warn me this can update Plex viewing history. Don't edit my library.
+   Confirm I can reopen Luma from the TV Home Screen. Explain how to renew
+   from the same project. Tell me what passed and what still needs my input.
+   Close temporary windows and processes you opened when they are no longer
+   needed. Leave my existing sessions and unsaved work alone.
+
+Keep the work local. Don't push anything, publish a build, change my server,
+share logs or use somebody else's signing certificate. If this is not a Mac,
+stop and explain the TestFlight invitation option in INSTALL.md.
+```
+
+**What you'll do yourself** is sign in to GitHub and Apple, enter the pairing code on the Mac, then approve Plex on your phone. Your assistant may need you to click **Run**. Keep a note of the project folder and Apple team you used. [The manual guide](INSTALL.md) works if the assistant gets stuck.

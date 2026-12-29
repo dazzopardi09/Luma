@@ -1,0 +1,27 @@
+
+// Appended to SportPlayback.swift by the test so the production method stays private.
+extension SportPlayback {
+    func exercise(_ url:URL,finish:@escaping (Bool)->Void) {play(url,finish:finish)}
+}
+@main enum SportsPlayerTest {
+    @MainActor static func main()async throws {
+        let root=URL(string:CommandLine.arguments[1])!
+        for (path,shouldFail) in [("index.m3u8",false),("absent.m3u8",true)] {
+            let playback=SportPlayback()
+            playback.player.volume=0;playback.player.isMuted=true
+            var result:Bool?
+            var progress:Double=0
+            playback.exercise(root.appendingPathComponent(path)){failed in result=failed}
+            for _ in 0..<360 {
+                try await Task.sleep(nanoseconds:100_000_000)
+                if result != nil {break}
+                let t=playback.player.currentTime().seconds
+                if t.isFinite {progress=max(progress,t)}
+            }
+            guard result==shouldFail,playback.player.currentItem==nil,(shouldFail || progress>1.5) else{
+                print("FAIL",path,progress,result as Any);playback.stop();exit(1)
+            }
+            print("PASS",path,"seconds",progress,"finished and released")
+        }
+    }
+}

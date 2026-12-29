@@ -1,0 +1,31 @@
+import Foundation
+
+struct WatchChoices {
+    let title:Title
+    let copies:[Title]
+    let offers:[Offer]
+    let notice:String
+    var cursor=0
+    var fallback:Offer?
+    // Keep the first source selected. Insert Trailers immediately below it.
+    var trailerIndex:Int {min(1,copies.count+offers.count)}
+    var listIndex:Int? {title.online ? trailerIndex+1:nil}
+    var count:Int {copies.count+offers.count+(title.online ? 2:1)}
+    func sourceIndex(_ row:Int)->Int? {
+        guard (0..<count).contains(row),row != trailerIndex,row != listIndex else{return nil}
+        return row>trailerIndex ? row-(title.online ? 2:1):row
+    }
+    var selection:String {
+        if let fallback {return "Scan for "+fallback.service.label+". Back to sources"}
+        if cursor==listIndex {return "My List"}
+        guard let cursor=sourceIndex(cursor) else{return "Trailers"}
+        if copies.indices.contains(cursor){return "Open in Luma"}
+        if offers.indices.contains(cursor-copies.count){return offers[cursor-copies.count].service.label}
+        return "Back"
+    }
+    mutating func move(_ dir:Direction) {
+        guard fallback==nil else{return}
+        if dir == .up {cursor=max(0,cursor-1)}
+        if dir == .down {cursor=min(max(0,count-1),cursor+1)}
+    }
+}
