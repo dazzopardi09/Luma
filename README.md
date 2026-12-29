@@ -4,23 +4,33 @@ Browse your Plex library, pick up the next episode and find where to watch a fil
 
 **Build 67 · Private testing · tvOS 18 or later**
 
-## How do I put it on my TV?
+## Install Luma on your Apple TV
 
-[![Install Luma on Apple TV. Open the setup video.](docs/Luma-Setup.jpg)](docs/Luma-Setup.mp4)
+**[Start with the illustrated installation guide](docs/guide/INSTALL.md)** · [Download the PDF](docs/guide/Luma-Installation-Guide.pdf)
 
-**[Watch the setup video (1 min 41 s)](docs/Luma-Setup.mp4)** · [Chapters and tips](docs/VIDEO.md) · [English captions](docs/Luma-Setup.srt)
+Accept your private GitHub invitation first. You’ll need a Mac with Xcode, an Apple Account and an Apple TV running tvOS 18 or later. For library playback, have your Plex server running. This beta installs through Xcode and has no App Store or TestFlight listing.
 
-If GitHub shows a file page, click **Download raw file** and open the MP4 in QuickTime Player.
-
-| What you have | Where to start |
+| If you prefer… | Start here |
 | --- | --- |
-| A Mac and an AI coding assistant that can run commands | [Copy the installation prompt](AI-INSTALL.md) |
-| A Mac and no coding experience | [Follow the click-by-click instructions](INSTALL.md) |
-| An Apple TV without a Mac | A GitHub account alone can't install Luma. [How a future TestFlight invitation would work](INSTALL.md#without-a-mac) |
-
-This repository is private. Accept the owner's invitation on GitHub with your own account first. The current build uses Xcode. It has no App Store listing or active TestFlight invitation.
+| A quick walkthrough | [Watch the setup video (1 min 41 s)](docs/Luma-Setup.mp4) · [Chapters and credits](docs/VIDEO.md) · [Captions](docs/Luma-Setup.srt) |
+| Help from an AI coding assistant on your Mac | [Copy the installation prompt](AI-INSTALL.md) |
+| A shorter checklist | [Quick install and troubleshooting](INSTALL.md) |
+| To check your options without a Mac | [How a future TestFlight invitation would work](INSTALL.md#without-a-mac) |
 
 **Prefer to skip the weekly Run?** After your first Xcode install, double-click `Renew Luma.command` in the Luma folder on your Mac. Choose **1 · Enable or update**, select the TV and confirm. [Automatic renewal](INSTALL.md#automatic-renewal) uses your own Xcode signing account. Give the Mac and TV time together on the network with Luma closed before the seven-day expiry.
+
+## Watch Luma in action
+
+[![Watch the Luma explainer](docs/media/Luma-Explainer-Poster.jpg)](docs/media/Luma-Explainer.mp4)
+
+| Video | English captions |
+| --- | --- |
+| [Full explainer (2 min 11 s)](docs/media/Luma-Explainer.mp4) | [Explainer captions](docs/media/Luma-Explainer.srt) |
+| [Short preview (52 s)](docs/media/Luma-Social.mp4) | [Preview captions](docs/media/Luma-Social.srt) |
+
+If GitHub shows a file page, choose **Download raw file** and open the MP4 in QuickTime Player.
+
+Music in both previews is [“Luminance” by Scott Buckley](https://www.scottbuckley.com.au/library/luminance/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), cut to length and mixed under a voice. The voice is AI-generated with ElevenLabs. The artwork is AI-generated and the screens are recreated with fictional titles. See [credits and licences](docs/media/CREDITS.md) for the videos, posters and guide.
 
 ## First evening with Luma
 
@@ -47,7 +57,7 @@ Tell us the screen you were on, the remote button you pressed, what you expected
 
 ## Licence and commercial use
 
-Luma's original code and artwork are source-available under [PolyForm Noncommercial 1.0.0](LICENSE.md). You can use, modify and share them for permitted noncommercial purposes under those terms. [Third-party components](THIRD_PARTY.md) retain their own licences.
+The original app code and app artwork are source-available under [PolyForm Noncommercial 1.0.0](LICENSE.md). You can use, modify and share them for permitted noncommercial purposes under those terms. [Third-party components](THIRD_PARTY.md) retain their own licences. The videos, posters and illustrated guide have [separate credits and licence terms](docs/media/CREDITS.md).
 
 For a paid product, resale or another commercial use outside those terms, contact the repository owner before proceeding. Open an issue requesting a private conversation and keep financial details out of the issue. Commercial terms, including any agreed share of profits, require a separate written agreement. No percentage is set here.
 

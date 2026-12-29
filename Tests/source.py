@@ -47,6 +47,17 @@ pinned = {
     "Branding/Assets.car": "2affead61c3637d1c112ce2aada0cdf1d1910c4b934cf194607628966c6832e0",
     "LICENSE.md": "c0ea4a896d2c8c394b29f9427589996db826cd501c512279ff0ed3ef48fabbe5",
 }
+# Media and guide files: "SHA-256  path" lines, one per reviewed file.
+listed = [line.split("  ", 1) for line in read("docs/release-media.sha256").decode().splitlines()]
+media = {path: digest for digest, path in listed}
+require(len(media) == len(listed) and all(re.fullmatch(r"docs/(?:media|guide)/[\w./-]+", p) for p in media), "bad media list")
+require(set(media) <= names, "missing media " + str(set(media) - names))
+binary = {p for p in media if p.endswith((".mp4", ".jpg", ".pdf"))}
+pinned.update({p: media[p] for p in binary})
+for p in set(media) - binary:
+    require(hashlib.sha256(read(p)).hexdigest() == media[p], "changed " + p)
+required |= set(media) | {"docs/release-media.sha256"}
+
 for name in sorted(names):
     require(name in required or allowed.fullmatch(name), "unreviewed path " + name)
     data = read(name)
