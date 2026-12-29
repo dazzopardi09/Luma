@@ -31,10 +31,10 @@ This repository is private. Accept the owner's invitation on GitHub with your ow
 
 ### Bring your own setup
 
-| In Set up Luma | What you can do |
+| Feature | What you can do |
 | --- | --- |
 | Services and sound | Choose Australian streaming tabs. Search Plex and Discover together. Sign in and watch in the provider’s own app. |
-| [Sports & IPTV](INSTALL.md#sports-and-iptv) | Select Stan Sport, Kayo Sports or Foxtel shortcuts. Connect compatible Plex Live TV to browse the guide and play your sports channels inside Luma. |
+| [Sports & Plex Live TV](INSTALL.md#sports-and-iptv) | With a compatible tuner, browse your Plex Live TV guide and watch live sport directly in Luma. Add shortcuts to Stan Sport, Kayo Sports or Foxtel. |
 | [Shield & receiver](INSTALL.md#shield-and-receiver) | Set up a compatible networked Denon and Plex on NVIDIA Shield. Choose Ask or Automatic for eligible TrueHD and DTS-HD movies and episodes, including Atmos and DTS:X. |
 
 The Shield plays the entire title over its HDMI connection. Luma can switch the receiver back when Plex stops. For wake and launch, use the [one-time Mac pairing step](INSTALL.md#optional-wake-and-launch). Without it, leave Plex open on the Shield. Apple TV’s own HDMI audio behaviour stays the same.
