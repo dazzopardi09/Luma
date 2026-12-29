@@ -29,6 +29,12 @@ import Foundation
         if queue.count>1 {
             options.append(Choice("Play queue","list.bullet"){[weak self] in self?.queueMenu()})
         }
+        options.append(Choice("Resync playback","arrow.triangle.2.circlepath"){[weak self] in
+            // Recreate the decoder and timeline at the last confirmed position.
+            // Don't store timing offsets for a transient loss of sync.
+            guard let self,!self.closed,!self.busy,!self.ended,self.scrub==nil else{return}
+            self.open(self.position)
+        })
         options.append(Choice("Close playback","xmark"){[weak self] in self?.close()})
         panel=SheetMenu(title:"More",items:options)
     }

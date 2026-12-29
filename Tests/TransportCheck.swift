@@ -35,6 +35,8 @@ import Foundation
     func cancelResumeCheck(){}
     func resumePlayback(){player.play();report("playing")}
     func toggle(){paused.toggle();if paused {player.pause()}else{resumePlayback()}}
+    var reloads=[Double]()
+    func open(_ sec:Double){reloads.append(sec)}
     func queueMenu(){openedQueue=true}
     func close(){closed=true}
 }
@@ -103,7 +105,7 @@ import Foundation
         player.move(.down);for _ in 0..<4 {player.move(.right)}
         precondition(player.actions==["Play","Seek","Audio","Subtitles","More"])
         player.select()
-        precondition(player.panel?.items.map(\.name)==["Sync","Info","Close playback"])
+        precondition(player.panel?.items.map(\.name)==["Sync","Info","Resync playback","Close playback"])
         player.select();player.move(.right);player.move(.down);player.move(.left)
         precondition(player.tuningPanel?.draft.audio==50 && player.tuningPanel?.draft.caption == -100)
         player.back();precondition(player.tuning.audio==0 && player.tuning.caption==0 && player.selected==4)
@@ -119,13 +121,24 @@ import Foundation
         precondition(player.buttons && player.selected==4 && player.panel==nil && !player.closed)
         player.move(.left);player.select();player.move(.left);player.select()
         precondition(player.tracks==[3,2])
+        for paused in [true,false] {
+            let r=Screening(t)
+            r.paused=paused;r.position=19.625;r.tuning.caption=250
+            if paused {r.player.pause()}
+            let before=r.tuning
+            r.move(.down);for _ in 0..<4 {r.move(.right)}
+            r.select();r.move(.down);r.move(.down);r.select()
+            precondition(r.reloads==[19.625] && r.tuning==before && r.paused==paused && !r.closed && r.panel==nil)
+            precondition(r.commits.isEmpty && r.reports.isEmpty)
+        }
+        print("PASS Resync playback keeps time, pause state and offsets without a seek or progress write")
         let richer=Screening(t)
         richer.queue=[t,episode(2)]
         richer.info.title.chapters=[Chapter(title:"One",seconds:0,thumb:""),Chapter(title:"Two",seconds:20,thumb:"")]
         richer.move(.down)
         for _ in 0..<4 {richer.move(.right)}
         richer.select()
-        precondition(richer.panel?.items.map(\.name)==["Sync","Info","Chapters","Play queue","Close playback"])
+        precondition(richer.panel?.items.map(\.name)==["Sync","Info","Chapters","Play queue","Resync playback","Close playback"])
         richer.move(.down);richer.move(.down);richer.select()
         precondition(richer.panel?.title=="Chapters" && richer.panel?.cursor==1)
         richer.move(.up);richer.select()

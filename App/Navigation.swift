@@ -27,6 +27,16 @@ struct Rail {
     var titles:[Title]
     init(_ label:String,_ items:[Title]) {name=label;titles=items}
 }
+// The selected shelf gets a full row of six 2:3 covers. Only the name
+// of the next shelf is shown below so moving down never crops the focus.
+struct HomeShelf {
+    static let count=6
+    static let width:CGFloat=250
+    static let gap:CGFloat=32
+    let name:String
+    let columns:Range<Int>
+    let next:String?
+}
 struct Browse {
     var key:String
     var heading:String
@@ -42,7 +52,14 @@ struct Browse {
         guard rails.indices.contains(row),rails[row].titles.indices.contains(column) else{return nil}
         return rails[row].titles[column]
     }
-    var visibleStart:Int {max(0,min(column-2,(rails.indices.contains(row) ? rails[row].titles.count:0)-6))}
+    var visibleStart:Int {max(0,min(column-2,(rails.indices.contains(row) ? rails[row].titles.count:0)-HomeShelf.count))}
+    var homeShelf:HomeShelf? {
+        guard rails.indices.contains(row) else{return nil}
+        let start=visibleStart
+        return HomeShelf(name:rails[row].name,
+                         columns:start..<min(start+HomeShelf.count,rails[row].titles.count),
+                         next:rails.indices.contains(row+1) ? rails[row+1].name:nil)
+    }
     mutating func set(_ new:[Rail],restore:String?=nil){
         let id=restore ?? selected?.id,former=rails.indices.contains(row) ? rails[row].name:""
         let selectedBeforeChange=selected != nil

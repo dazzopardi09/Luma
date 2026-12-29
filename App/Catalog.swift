@@ -1524,9 +1524,9 @@ extension Catalog {
         display(g.name,choices)
     }
     var previewTarget:Title? {
-        guard posterSummaries,posterReady,tabbed,(!isStreaming || !restricted),
+        guard posterSummaries,posterReady,(isHome || tabbed),(!isStreaming || !restricted),
               sidebarEditor==nil,synopsis==nil,sportsCode==nil,sportPlayer==nil,
-              let item=screen.selected,item.type=="show" || item.type=="movie" else{return nil}
+              let item=screen.selected,item.type=="show" || item.type=="movie" || (isHome && item.type=="episode") else{return nil}
         return safe(item)
     }
     private func previewText(_ raw:String)->String? {
@@ -1541,6 +1541,16 @@ extension Catalog {
     func resolvePosterSummary(_ item:Title,fetch:((Title) async ->Title)?=nil) async ->String? {
         guard !Task.isCancelled,let current=previewTarget,current.id==item.id,current.guid==item.guid else{return nil}
         if let text=posterSummary {return text}
+        if isHome,!current.online,current.id.numericKey {
+            let loaded:Title?
+            if let warm=warmDetails[current.id]?.0 {loaded=warm}
+            else if let fetch {loaded=await fetch(current)}
+            else {loaded=try? await api.detail(current.id)}
+            guard !Task.isCancelled,isHome,let details=loaded,details.id==current.id,
+                  details.guid==current.guid,details.type==current.type,
+                  previewTarget?.id==current.id,previewTarget?.guid==current.guid else{return nil}
+            return previewText(safe(details).summary)
+        }
         guard isStreaming,!restricted,current.online,current.discoverID != nil else{return nil}
         let tab=streams.active,query=screen.query
         let details:Title

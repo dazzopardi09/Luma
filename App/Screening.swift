@@ -2,6 +2,7 @@ import SwiftUI
 import AVKit
 
 struct SubtitleCue {
+    let id=UUID()
     let start:Double,end:Double,text:String,pictures:[Picture]
     struct Picture:Identifiable {
         let id=UUID(),image:UIImage,x:Double,y:Double,w:Double,h:Double
@@ -63,10 +64,8 @@ struct SubtitleCue {
         else {updateSubtitle(position);reveal()}
     }
     private func updateSubtitle(_ time:Double) {
-        let now=tuning.cueTime(time)
-        guard now>=0 else{subtitle=nil;return}
-        let cue=cues.last(where:{$0.start<=now})
-        subtitle=(cue?.end ?? 0)>now ? cue:nil
+        let cue=cues.current(tuning.cueTime(time))
+        if subtitle?.id != cue?.id {subtitle=cue}
     }
     @Published var subtitle:SubtitleCue?
     @Published var scrub:SeekGesture?
@@ -111,10 +110,10 @@ struct SubtitleCue {
     private var generation=UUID()
     private var setup:Task<Void,Never>?,updates:Task<Void,Never>?
     var hide:Task<Void,Never>?
-    private var clock:Any?
+    private let clock=PlaybackClock()
     private var observer:NSObjectProtocol?
     private var status:NSKeyValueObservation?
-    private var cues=[SubtitleCue]()
+    private var cues=CaptionTimeline(\SubtitleCue.start,\SubtitleCue.end)
     private var announced=false
     private(set) var closed=false
     private var last=0.0
@@ -205,6 +204,7 @@ struct SubtitleCue {
         commit?(info,time,ended)
     }
     func cancelResumeCheck(){
+        clock.cancelRecovery()
         resumeTask?.cancel();resumeTask=nil;resumeCheck=nil
     }
     func resumePlayback(allowRetry:Bool=true){
@@ -244,10 +244,10 @@ struct SubtitleCue {
         generation=UUID()
         setup?.cancel();setup=nil;hide?.cancel()
         status?.invalidate();status=nil
-        if let clock {player.removeTimeObserver(clock);self.clock=nil}
+        clock.stop()
         if let observer {NotificationCenter.default.removeObserver(observer);self.observer=nil}
         player.pause();player.replaceCurrentItem(with:nil)
-        stream?.stop();stream=nil;subtitle=nil;cues=[]
+        stream?.stop();stream=nil;subtitle=nil;cues.clear()
     }
     private static let retryMessage="Playback stalled. Press Play/Pause to try again."
     func open(_ at:Double,retryingResume:Bool=false) {
@@ -274,7 +274,6 @@ struct SubtitleCue {
             let cue=SubtitleCue(start:begin,end:end,text:SubtitleCue.clean(text),pictures:parts.compactMap(SubtitleCue.Picture.init))
             Task{@MainActor in
                 guard let self,self.generation==token else{return}
-                if self.cues.count>220 {self.cues.removeFirst(50)}
                 self.cues.append(cue)
             }
         }
@@ -308,7 +307,7 @@ struct SubtitleCue {
                     let loaded=await Task.detached{SubtitleCue.read(bytes)}.value
                     guard generation==token else{return}
                     if loaded.isEmpty {throw PlexProblem.invalid}
-                    cues=loaded
+                    cues.load(loaded)
                 }catch{fail(token,"Couldn’t load this subtitle file. Choose another track or turn subtitles off.");return}
             }
             for _ in 0..<300 {
@@ -359,7 +358,7 @@ struct SubtitleCue {
     }
     func attach(_ url:URL,token:UUID,source:MediaSource,target:Double){
         openingItem=true
-        let item=AVPlayerItem(url:url);item.preferredForwardBufferDuration=12
+        let item=AVPlayerItem(url:url);item.preferredForwardBufferDuration=PlaybackClock.bufferSeconds
         path=source.audioPath
         let origin=source.origin,rendering=source.renderTrueHD
         status=item.observe(\.status,options:[.initial,.new]){[weak self] item,_ in
@@ -385,11 +384,14 @@ struct SubtitleCue {
                 self.busy=false;self.controls=true;self.selected=0;self.startCountdown()
             }
         }
-        clock=player.addPeriodicTimeObserver(forInterval:CMTime(seconds:0.2,preferredTimescale:600),queue:.main){[weak self] t in
-            Task{@MainActor in
-                guard let self,self.generation==token,t.seconds.isFinite,t.seconds>0,!self.busy else{return}
-                self.tick(t.seconds+origin)
-            }
+        clock.start(player,item:item,origin:origin,mayRecover:{[weak self] in
+            guard let self,self.generation==token,self.announced,!self.busy,!self.paused,!self.closed,!self.ended,
+                  self.scrub==nil,self.resumeCheck==nil,self.bufferedSeek==nil,self.position+5<self.duration,
+                  self.panel==nil,self.tuningPanel==nil,!self.showingInfo else{return false}
+            return UIApplication.shared.applicationState == .active
+        }){[weak self] time in
+            guard let self,self.generation==token,!self.busy,!self.closed,time>origin else{return}
+            self.tick(time)
         }
         player.replaceCurrentItem(with:item)
     }
@@ -415,7 +417,10 @@ struct SubtitleCue {
             cancelResumeCheck()
             last=played-10
         }
-        floor=0;position=sec
+        floor=0
+        // Refresh captions at the media clock rate. Avoid rebuilding the full
+        // player view on every sample when neither text nor timeline changed.
+        if abs(sec-position)>=0.18 {position=sec}
         updateSubtitle(sec)
         guard player.timeControlStatus == .playing else{return}
         let now=Date()

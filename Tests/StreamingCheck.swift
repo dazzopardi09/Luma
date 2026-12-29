@@ -21,6 +21,21 @@ import Foundation
         var local=d;local["ratingKey"]="45"
         let film=Title(local)!
         check(!film.online && film.playable && film.discoverID==k,"local playback")
+        var home=Browse(key:"home",heading:"Home")
+        check(home.homeShelf==nil,"empty Home")
+        check(HomeShelf.width*1.5==375 && HomeShelf.width*6+HomeShelf.gap*5==1660,"six full portrait posters fit")
+        home.set([Rail("Continue Watching",Array(repeating:film,count:10)),Rail("Recently Added",[cloud]),Rail("Third",Array(repeating:film,count:9))])
+        check(home.homeShelf?.next=="Recently Added" && home.homeShelf?.columns==0..<6,"first Home shelf")
+        for _ in 0..<9 {
+            _=home.move(.right)
+            check(home.homeShelf?.columns.count==6 && home.homeShelf?.columns.contains(home.column)==true,"horizontal focus remains visible")
+        }
+        _=home.move(.down)
+        check(home.homeShelf?.name=="Recently Added" && home.homeShelf?.columns==0..<1 && home.column==0,"short Home shelf")
+        _=home.move(.down)
+        check(home.homeShelf?.next==nil && home.homeShelf?.columns==3..<9 && home.column==8,"last shelf without a false down cue")
+        _=home.move(.up);_=home.move(.up)
+        check(home.column==9 && home.homeShelf?.columns==4..<10,"restore original Home focus")
         var remake=d
         let other=String(repeating:"2",count:24)
         remake["guid"]="plex://movie/"+other;remake["ratingKey"]=other

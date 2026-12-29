@@ -99,9 +99,31 @@ typedef struct {
     SwrContext *swr;
     AVFrame *frame;
     AVPacket *packet;
-    int64_t samples;
+    int64_t samples,padded;
     int channels,rate;
 } PCM;
+// Keep valid presentation gaps in decoded PCM. Counting only decoded samples
+// shortens a soundtrack after missing frames. Use source timestamps, never
+// wall time: a slow network read must not insert silence. Ignore rounding noise
+// and bound both per-gap work and the total expansion for malformed inputs.
+static int alignPCM(PCM *p,AVFormatContext *out,AVRational tb,int64_t pts) {
+    if(pts==AV_NOPTS_VALUE || p->rate>384000 || p->channels<1 || p->channels>8)return 0;
+    int64_t at=av_rescale_q(pts,tb,(AVRational){1,p->rate}),gap;
+    if(at==AV_NOPTS_VALUE || __builtin_sub_overflow(at,p->samples,&gap) ||
+       gap<=p->rate/50 || gap>5LL*p->rate || p->padded+gap>30LL*p->rate)return 0;
+    while(gap>0){
+        int frames=(int)MIN(gap,4096);
+        AVPacket *a=p->packet;av_packet_unref(a);
+        if(av_new_packet(a,frames*p->channels*3)<0)return AVERROR(ENOMEM);
+        memset(a->data,0,a->size);
+        a->pts=a->dts=p->samples;a->duration=frames;a->stream_index=1;a->flags=AV_PKT_FLAG_KEY;
+        av_packet_rescale_ts(a,(AVRational){1,p->rate},out->streams[1]->time_base);
+        int ret=av_interleaved_write_frame(out,a);
+        if(ret<0)return ret;
+        p->samples+=frames;p->padded+=frames;gap-=frames;
+    }
+    return 0;
+}
 static int decode(PCM *p,AVPacket *input,AVFormatContext *out,AVRational tb) {
     int ret=avcodec_send_packet(p->ctx,input);
     if(ret<0)return ret;
@@ -111,7 +133,8 @@ static int decode(PCM *p,AVPacket *input,AVFormatContext *out,AVRational tb) {
         if(!p->swr) {
             if(swr_alloc_set_opts2(&p->swr,&f->ch_layout,AV_SAMPLE_FMT_S32,p->rate,&f->ch_layout,f->format,p->rate,0,NULL)<0||swr_init(p->swr)<0)return AVERROR_INVALIDDATA;
             p->samples=f->pts==AV_NOPTS_VALUE?0:av_rescale_q(f->pts,tb,(AVRational){1,p->rate});
-        }
+        } else if((ret=alignPCM(p,out,tb,f->pts))<0)return ret;
+        if(p->samples>INT64_MAX-f->nb_samples)return AVERROR_INVALIDDATA;
         AVPacket *a=p->packet;av_packet_unref(a);
         if(av_new_packet(a,f->nb_samples*p->channels*4)<0)return AVERROR(ENOMEM);
         uint8_t *buf=a->data;

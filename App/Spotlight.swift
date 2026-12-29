@@ -105,38 +105,6 @@ extension Cinema {
         if t.offset>0 && t.offset<t.duration {return "\(Int(ceil((t.duration-t.offset)/60))) min left"}
         return "\(Int(ceil(t.duration/60))) min"
     }
-    func landscape(_ t:Title,hot:Bool,subtitle:Bool,resume:Bool=false)->some View {
-        let w:CGFloat=257,h:CGFloat=145
-        let cover = !t.online || resume
-        let sub=[t.type=="episode" ? t.badge:t.type=="movie" ? "Movie":"Series",t.type=="show" ? t.badge:minutes(t)]
-        return VStack(alignment:.leading,spacing:0){
-            ZStack(alignment:.bottomLeading){
-                let rev=model.artworkRevision[t.type=="episode" ? t.seriesID:t.id] ?? 0
-                if cover {
-                    Artwork(api:model.api,key:t.libraryPoster,online:t.online,revision:rev,
-                            fullCover:true,fallbackArt:t.resumeBackdrop)
-                }else{
-                    Artwork(api:model.api,key:t.art,still:true,online:t.online,revision:rev,fallbackArt:t.poster)
-                }
-                if t.offset>0 && t.duration>0 {
-                    LinearGradient(colors:[.clear,.black.opacity(0.85)],startPoint:.top,endPoint:.bottom).frame(height:resume ? 14:56)
-                    Capsule().fill(.white.opacity(0.36)).frame(width:w-30,height:resume ? 6:7)
-                        .overlay(alignment:.leading){Capsule().fill(Color.amber).frame(width:(w-30)*min(1,t.offset/t.duration))}
-                        .padding(.leading,15).padding(.bottom,resume ? 4:12)
-                }
-            }.frame(width:w,height:h).watchBadge(model.marker(t),compact:true)
-                .clipShape(RoundedRectangle(cornerRadius:16))
-                .overlay(RoundedRectangle(cornerRadius:16).strokeBorder(.white.opacity(0.09)))
-                .overlay(RoundedRectangle(cornerRadius:22).inset(by:-6).stroke(hot ? Color.white:.clear,lineWidth:5))
-            Text(t.display).font(.system(size:model.plain ? 26:29,weight:.bold))
-                .foregroundStyle(hot ? Color.amber:.white).lineLimit(!subtitle ? 2:1)
-                .minimumScaleFactor(0.84).padding(.top,15)
-            if subtitle {
-                Text(sub.filter{!$0.isEmpty}.joined(separator:" · ")).font(.system(size:22,weight:.medium))
-                    .foregroundStyle(.white.opacity(0.73)).lineLimit(1).padding(.top,5)
-            }
-        }.frame(width:w,alignment:.leading)
-    }
     @ViewBuilder func hero(_ t:Title,backdrop:String)->some View {
         let ep=t.type=="episode"
         let parts=ep ? [t.name,minutes(t)]:[t.genres.first ?? "",t.type=="show" ? t.badge:minutes(t)]
@@ -169,7 +137,7 @@ extension Cinema {
         }.font(.system(size:24,weight:.medium)).foregroundStyle(.white.opacity(0.85)).offset(x:176,y:355)
     }
     var spotlight:some View {
-        let b=model.screen,first=max(0,b.row-1)
+        let b=model.screen
         return ZStack(alignment:.topLeading){
             Color.ink
             if let t=b.selected {
@@ -187,21 +155,27 @@ extension Cinema {
             if b.rails.isEmpty && model.pending==nil {
                 Text("No titles on Home. Select Home options to manage your shelves.").font(.title3).offset(x:176,y:430)
             }
-            ForEach(first..<min(first+2,b.rails.count),id:\.self){r in
-                let rail=b.rails[r],start=b.row==r ? b.visibleStart:0
+            if let shelf=b.homeShelf {
                 VStack(alignment:.leading,spacing:20){
-                    Text(rail.name).font(.system(size:36,weight:.bold)).lineLimit(1).frame(height:45)
-                    HStack(alignment:.top,spacing:24){
-                        ForEach(start..<min(start+6,rail.titles.count),id:\.self){c in
-                            landscape(model.safe(rail.titles[c]),hot:model.side==nil && !model.toolbar && r==b.row && c==b.column,subtitle:r==first || rail.name=="Continue Watching",resume:rail.name=="Continue Watching")
+                    Text(shelf.name).font(.system(size:36,weight:.bold)).lineLimit(1).frame(height:45)
+                    HStack(alignment:.top,spacing:HomeShelf.gap){
+                        ForEach(shelf.columns,id:\.self){c in
+                            let item=model.safe(b.rails[b.row].titles[c])
+                            libraryPoster(item,hot:model.side==nil && !model.toolbar && c==b.column,preview:false)
                         }
                     }
-                }.offset(x:176,y:CGFloat(425+(r-first)*318))
+                }.id(b.row).offset(x:176,y:415)
+                if let next=shelf.next {
+                    Label(next,systemImage:"chevron.down")
+                        .font(.system(size:27,weight:.semibold)).foregroundStyle(.white.opacity(0.74))
+                        .lineLimit(1).frame(width:1660,height:44,alignment:.leading).offset(x:176,y:970)
+                }
             }
         }.frame(width:1920,height:1080)
     }
     private func libraryPoster(_ t:Title,hot:Bool,preview:Bool)->some View {
-        let width:CGFloat=model.isStreaming ? 220:230
+        let home=model.isHome
+        let width:CGFloat=home ? HomeShelf.width:(model.isStreaming ? 220:230)
         let selected=hot || preview
         return VStack(alignment:.leading,spacing:model.isStreaming ? 5:10){
             Artwork(api:model.api,key:t.libraryPoster,online:t.online,
@@ -230,7 +204,13 @@ extension Cinema {
             Text(t.display).font(.system(size:model.plain ? 24:26,weight:selected ? .bold:.medium))
                 .foregroundStyle(selected ? Color.amber:Color.white.opacity(0.88))
                 .lineLimit(1).minimumScaleFactor(0.84)
-            if model.isStreaming {
+            if home {
+                let kind=t.type=="episode" ? t.badge:t.type=="movie" ? "Movie":"Series"
+                let detail=t.type=="show" ? t.badge:minutes(t)
+                Text([kind,detail].filter{!$0.isEmpty}.joined(separator:" · "))
+                    .font(.system(size:22,weight:.medium)).foregroundStyle(.white.opacity(0.73))
+                    .lineLimit(1).minimumScaleFactor(0.82)
+            }else if model.isStreaming {
                 Text(model.streamingCaption(t)).font(.system(size:20,weight:.medium))
                     .foregroundStyle(Color.white.opacity(0.72))
                     .lineLimit(1).minimumScaleFactor(0.82)

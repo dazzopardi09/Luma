@@ -2,7 +2,14 @@
 
 Browse your Plex library, pick up the next episode and find where to watch a film with the Siri Remote. Luma runs on Apple TV and talks directly to your home Plex server. The Mac can sleep once installed if it doesn't host Plex or your media.
 
-**Build 67 · Private testing · tvOS 18 or later**
+**Build 69 · Private testing · tvOS 18 or later**
+
+## What’s new in build 69
+
+- **Home** now shows up to six portrait posters per row. Pause on a poster to read a summary. Continue Watching keeps your progress bar and respects the episode spoiler setting.
+- **Playback** can resynchronise automatically after a sustained buffering pause. If sound or subtitles still drift, press Down and choose **More → Resync playback** to reload at your current position without changing your timing settings.
+
+We tested recovery with simulated interruptions on a Mac. We’re still checking lip sync and subtitle timing on Apple TV. The videos and illustrated guide show build 67, so Home and the playback menu look a little different.
 
 ## Install Luma on your Apple TV
 

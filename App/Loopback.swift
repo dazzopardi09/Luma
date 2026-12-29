@@ -107,11 +107,12 @@ final class Loopback {
             let data=header(status,audio ? "audio/mp4" : "video/mp4",length,extra)
             if head {send(c,data);return}
             let range = start..<end
-            if let part, name.hasPrefix("play") {consumed(part.number)}
             c.send(content:data,completion:.contentProcessed { [weak self] error in
                 guard error==nil,let self else {c.cancel();return}
                 self.pump(c,handle,length){ [weak self] in
-                    guard let self,let part,name.hasPrefix("part") else {return}
+                    // HEAD, a cancelled transfer or a partial probe must not
+                    // advance eviction of a combined audio/video segment.
+                    guard let self,let part else {return}
                     if part.audio {
                         if self.audioReceipts.note(part.number,range:range,size:count) {self.audioConsumed(part.number)}
                     } else if self.videoReceipts.note(part.number,range:range,size:count) {

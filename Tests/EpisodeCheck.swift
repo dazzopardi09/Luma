@@ -482,7 +482,21 @@ final class EpisodeServer:URLProtocol {
             m.settings();m.panel!.items.first{$0.name.hasPrefix("Poster summaries")}!.act()
             m.panel=nil
             check(m.posterSummary != nil && make("5",80,"previews").posterSummaries,"re-enable summaries")
-            for key in ["home","mine","search"] {
+            m.screen=Browse(key:"home",heading:"Home")
+            m.screen.grid([episode,show,film],restore:episode.id)
+            check(m.posterSummary==episode.summary,"Home Continue Watching episode preview")
+            m.spoilers=true
+            check(m.posterSummary=="Episode details are hidden until you watch it.","Home hides unwatched episode synopsis")
+            m.spoilers=false
+            m.side=m.here;check(m.posterSummary==nil,"Home sidebar suppresses preview")
+            m.side=nil;m.move(.right);check(m.posterSummary=="One true story.","Home series synopsis")
+            m.move(.right);check(m.posterSummary==film.summary,"Home movie synopsis")
+            m.screen.grid([missing,film],restore:missing.id)
+            let loadedHome=await m.resolvePosterSummary(missing){ t in var d=t;d.summary="  Fetched  plot ";return d}
+            check(loadedHome=="Fetched plot","Home summary fallback")
+            let staleHome=await m.resolvePosterSummary(missing){t in m.move(.right);var d=t;d.summary="Stale";return d}
+            check(staleHome==nil,"Home summary stops after moving")
+            for key in ["mine","search"] {
                 m.screen=Browse(key:key,heading:key);m.screen.grid([film])
                 check(m.posterSummary==nil,"no unrelated preview "+key)
             }
