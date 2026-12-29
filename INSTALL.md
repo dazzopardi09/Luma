@@ -61,9 +61,33 @@ If Xcode won't sign in to GitHub, use [GitHub Desktop](https://desktop.github.co
 
 Open **Movies**, select a poster and choose **Play**. Press **Play/Pause** twice to pause and resume. Press **Back** to leave playback. This can update your Plex history. From the Apple TV Home Screen, reopen Luma and check that your library comes back. You can quit Xcode after installation. Keep the machine hosting Plex and your files awake.
 
+## Automatic renewal
+
+Apple issues free Personal Team profiles for seven days. For this GitHub build you can let your Mac handle renewals. **Set this up once after your first successful Xcode Run.** This is optional and works for one Apple TV per Mac login.
+
+1. Close Luma on the TV. Keep the TV reachable. On your Mac, open the cloned Luma folder in Finder and double-click **Renew Luma.command**. A Terminal window opens. Only run a copy you trust.
+2. Type **1** and press Return. Pick your TV by number. If asked, select the signed build you just ran. For custom build folders, drag the signed **Luma.app** from Finder into Terminal when prompted. An unsigned preflight build cannot be used.
+3. Check the TV, team, build and expiry. Type **YES** to save that selection and enable hourly checks. If macOS asks about background items, allow the job only if you want it. You can close Terminal and Xcode after setup.
+4. To see the last check, expiry and last confirmed renewal, reopen **Renew Luma.command** and choose **2 · Status**. **3 · Check now** runs the same checks and can renew if due. **4 · Disable** removes the schedule, saved app copy and helper. It leaves Luma on the TV.
+
+**When the Mac needs to be on** — During the final three days, give it time awake and logged in with internet access, Xcode signed in and the paired TV reachable on the same network. The check runs at login and hourly while available. It waits while Luma is running. If tvOS keeps Luma suspended, double-press the TV button, highlight Luma and swipe up to close it. No Mac is required for normal playback unless it hosts your media.
+
+Apple can return the same expiry or ask you to sign in again. The helper waits for a later profile and retries. If it cannot reach the TV, it can try again after expiry. The app may stop opening in the meantime. If **Status** shows a stale check, confirm the Mac allows background activity in **System Settings → General → Login Items & Extensions**, then enable again. For account errors, sign back in to Xcode and try **Run**.
+
+<details>
+<summary>What this saves and checks</summary>
+
+A per-user schedule in `~/Library/LaunchAgents` runs a copy of the Python helper in `~/Library/Application Support/Luma Renewal`. That private folder also contains the signed build, profile, selected TV information and status. It uses the signing key in your login Keychain. Never share this folder. There is no admin install, password field or cloud renewal service.
+
+The helper asks Xcode for an updated profile using a temporary project with your existing app ID. It signs a copy of the saved app. It checks the installed version, location and running processes again before an in-place install, then checks the receipt and installed location. It issues no launch, wake, playback or uninstall commands. Checking and installing are separate operations, so avoid opening Luma during a manual check. It never builds new code from the checkout in the background.
+
+</details>
+
 ## Renew or update
 
-With a free Apple Account, reopen the same project, select the same Team and TV and press **Run** again when the profile expires. You do not need to clone the project again. Keep the app and bundle identifier in place. Removing the app can lose local settings. For new source versions, use **Integrate → Pull** first. If Xcode reports conflicting local changes, stop and preserve them before updating.
+For manual renewal or recovery, open the same project, select the same Team and TV and press **Run**. Keep the app and bundle identifier in place to preserve local settings. There is no need to clone again.
+
+For new releases, review the changes, use **Integrate → Pull** and press **Run**. Preserve conflicting local edits before updating. After any manual reinstall or helper change, repeat **1 · Enable or update** to approve the new copy. The old schedule will pause if the installed version or location changes.
 
 ## If you get stuck
 
@@ -75,7 +99,7 @@ With a free Apple Account, reopen the same project, select the same Team and TV 
 | “Signing requires a development team” | Choose your name in Step 4. If Apple says an identifier is already registered to someone else, add a unique suffix once, then keep it for renewals. |
 | Download failed | Check access to GitHub and ffmpeg.org and press Run again. If verification fails, stop and report the library name. |
 | No Plex server | Check your phone can reach your library at home. Check the selected Plex account and Luma's Local Network permission on Apple TV. Remote-only and relay connections aren't supported here. |
-| App stops opening after a week | Repeat the renewal step above. This is separate from your Plex sign-in. |
+| App stops opening after a week | Check renewal status on the Mac. Use **Run** if needed. Your Plex sign-in is separate. |
 
 ## Sports and IPTV
 
@@ -117,6 +141,6 @@ The helper uses the Mac’s Python 3, OpenSSL and Xcode. It creates a new remote
 
 For combined results choose **Streaming → Search Plex and streaming** or **Search → Include streaming via Plex Discover**. Streaming uses Australian Plex Discover listings and links for the services you choose. Install and sign in to the provider apps separately. Search can include Discover titles outside your subscriptions. Listings are not a complete copy of your personal accounts. The destination app decides how Back returns to Luma.
 
-Trakt is optional and requires a registered public client ID supplied by the builder. This project includes no owner's login, private app registration, receiver pairing, watch history, companion server or signing renewal service. A decoder or a silent audio format check does not enable HDMI bitstream passthrough.
+Trakt is optional and requires a registered public client ID supplied by the builder. This project includes no owner's login, private app registration, receiver pairing, watch history, companion server or hosted signing service. A decoder or a silent audio format check does not enable HDMI bitstream passthrough.
 
 See [Apple's Xcode cloning instructions](https://developer.apple.com/documentation/xcode/configuring-your-xcode-project-to-use-source-control) and [Apple's device pairing guide](https://developer.apple.com/documentation/xcode/managing-your-simulated-and-physical-devices-in-device-hub).

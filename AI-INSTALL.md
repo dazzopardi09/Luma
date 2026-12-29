@@ -21,7 +21,7 @@ on this Mac and stop at each step where I need to approve something myself.
    fetch.py and Scripts/deps.sh to verify and build five dependencies.
    Run bash build.sh tv for an unsigned preflight. Diagnose failures and show
    me a concise fix. Stop if a checksum fails. Do not weaken verification,
-   change security settings or install helper services.
+   change security settings or install a service without my approval.
 4. Open Luma.xcodeproj in Xcode. Help me select my own Apple Account and Team
    in Signing & Capabilities with automatic signing. Explain the seven-day
    limit if I use Personal Team. Keep the team-based bundle identifier stable.
@@ -46,7 +46,14 @@ on this Mac and stop at each step where I need to approve something myself.
 8. Ask me to select a test title. Check playback, pause, resume and Back with
    me. Warn me this can update Plex viewing history. Don't edit my library.
    Confirm I can reopen Luma from the TV Home Screen. Explain how to renew
-   from the same project. Tell me what passed and what still needs my input.
+   from the same project.
+9. For a free Personal Team, offer automatic renewal as described in INSTALL.md.
+   Ask before enabling the per-user login job and saving a private signed copy
+   in Application Support. Respect my disk preferences. If I agree, help me
+   open Renew Luma.command and choose 1. I will confirm the TV and type YES.
+   Check Status. A scheduled check alone does not prove a later expiry.
+   Show me how to turn it off. If I decline, explain manual renewal.
+   Tell me what passed and what still needs my input.
    Close temporary windows and processes you opened when they are no longer
    needed. Leave my existing sessions and unsaved work alone.
 

@@ -14,7 +14,7 @@ If you see GitHub’s file page, click **Download raw file**, then open the MP4 
 | 0:50 | Choose your team in **Signing & Capabilities**, select your actual TV and click **Run**. Wait for Luma to open. |
 | 1:06 | Choose **Link Plex**. On your phone, enter the code from Luma at [plex.tv/link](https://plex.tv/link). The film uses **DEMO** as an example. Choose your own Plex server on the TV. |
 | 1:20 | Pick streaming tabs or **Plex only**, then your speakers. Choose **Save and go Home**. Highlight a Plex title, press **Play/Pause** and use **Back** to return. |
-| 1:35 | With a free Apple Account, repeat **Run** every seven days with the same project, team and TV. Leave Luma installed. |
+| 1:35 | For [automatic renewal](../INSTALL.md#automatic-renewal), open **Renew Luma.command** on your Mac and choose **1**. Confirm your Apple TV and signed build. Keep the Mac logged in and awake periodically with Luma closed. [Manual Run](../INSTALL.md#renew-or-update) remains available. |
 
 You sign in to streaming services in their own apps. For optional equipment, open **Settings → Set up Luma**. See [Sports and IPTV](../INSTALL.md#sports-and-iptv) or [Shield and receiver](../INSTALL.md#shield-and-receiver) for requirements and pairing. If your Xcode menus differ, check [pairing](../INSTALL.md#3-pair-the-tv) and [troubleshooting](../INSTALL.md#if-you-get-stuck).
 

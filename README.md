@@ -18,7 +18,9 @@ If GitHub shows a file page, click **Download raw file** and open the MP4 in Qui
 | A Mac and no coding experience | [Follow the click-by-click instructions](INSTALL.md) |
 | An Apple TV without a Mac | A GitHub account alone can't install Luma. [How a future TestFlight invitation would work](INSTALL.md#without-a-mac) |
 
-This repository is private. Accept the owner's invitation on GitHub with your own account first. The current build uses Xcode. It has no App Store listing or active TestFlight invitation. For a free Personal Team, keep the project folder and [press Run again every seven days](INSTALL.md#renew-or-update).
+This repository is private. Accept the owner's invitation on GitHub with your own account first. The current build uses Xcode. It has no App Store listing or active TestFlight invitation.
+
+**Prefer to skip the weekly Run?** After your first Xcode install, double-click `Renew Luma.command` in the Luma folder on your Mac. Choose **1 · Enable or update**, select the TV and confirm. [Automatic renewal](INSTALL.md#automatic-renewal) uses your own Xcode signing account. Give the Mac and TV time together on the network with Luma closed before the seven-day expiry.
 
 ## First evening with Luma
 

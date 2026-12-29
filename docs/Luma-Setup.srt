@@ -95,5 +95,5 @@ Back to return to Luma.
 
 20
 00:01:35,000 --> 00:01:40,950
-Free account? Press Run in Xcode every seven days
-with the same project, team and Apple TV.
+Free signing lasts seven days. Open Renew
+Luma.command, choose 1 and confirm your TV.
