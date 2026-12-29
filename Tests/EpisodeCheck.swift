@@ -69,6 +69,23 @@ final class EpisodeServer:URLProtocol {
                 client!.urlProtocol(self,didFailWithError:URLError(.networkConnectionLost));return
             }
         }
+        if mode=="tuner" {
+            let body:Object
+            switch path {
+            case "/livetv/dvrs":
+                let mapping:Object=["channelKey":7,"deviceIdentifier":55,"enabled":1]
+                let device:Object=["key":3,"model":"Dispatcharr HDHomeRun","status":"alive","state":"enabled",
+                                   "uri":"http://10.0.0.4:9292/hdhr","ChannelMapping":[mapping]]
+                body=["Dvr":[["key":2,"epgIdentifier":"tv.plex.providers.epg.xmltv:2","Device":[device]] as Object]]
+            case "/media/grabbers/devices/3/channels":
+                body=["DeviceChannel":[["key":7,"identifier":55,"name":"ESPN","drm":0] as Object]]
+            case "/tv.plex.providers.epg.xmltv:2/grid":body=["Metadata":[]]
+            default:fatalError("setup must only read Plex channel data")
+            }
+            let data=try! JSONSerialization.data(withJSONObject:["MediaContainer":body])
+            client!.urlProtocol(self,didReceive:HTTPURLResponse(url:url,statusCode:200,httpVersion:nil,headerFields:nil)!,cacheStoragePolicy:.notAllowed)
+            client!.urlProtocol(self,didLoad:data);client!.urlProtocolDidFinishLoading(self);return
+        }
         var values=[Object](),status=200
         switch path {
         case "/library/all":
@@ -531,6 +548,87 @@ final class EpisodeServer:URLProtocol {
         check(folders.screen.row==1 && folders.screen.column==1,"grid down")
         folders.back();folders.move(.right)
         check(folders.side==nil && folders.screen.row==1 && folders.screen.column==1,"sidebar restores exact card")
+        for page in ["home","sports"] {
+            let nav=make(page,24,"parent-"+page)
+            nav.settings();let settingsTitle=nav.panel?.title
+            nav.select();nav.back()
+            check(nav.panel?.title==settingsTitle && settingsTitle?.hasPrefix("Settings")==true,"Settings survives setup Back on "+page)
+            nav.select();nav.move(.down);nav.select()
+            for _ in 0..<4 {nav.move(.down)}
+            nav.select()
+            check(nav.panel?.title=="Set up Luma","sports save remembers setup parent on "+page)
+            nav.back();check(nav.panel?.title==settingsTitle,"Settings survives sports save")
+            nav.select();nav.move(.down);nav.move(.down);nav.select()
+            check(nav.settingUpRoom,"present room from Settings")
+            nav.settingUpRoom=false;nav.setup();nav.back()
+            check(nav.panel?.title==settingsTitle,"Settings survives room dismissal")
+            for option in [1,2] {
+                nav.select();nav.select()
+                for _ in 0...Service.allCases.count {nav.move(.down)}
+                nav.select();nav.select()
+                check(nav.panel?.title=="Review setup","review from settings")
+                for _ in 0..<option {nav.move(.down)}
+                nav.select()
+                if option==1 {
+                    check(nav.panel?.title=="Sports & IPTV","save and set up sports")
+                    nav.back()
+                } else {
+                    check(nav.settingUpRoom,"save and set up Shield")
+                    nav.settingUpRoom=false;nav.setup()
+                }
+                check(nav.panel?.title=="Set up Luma","discard committed service editor history")
+                nav.back();check(nav.panel?.title==settingsTitle,"Settings survives optional configuration")
+            }
+            nav.back();check(nav.panel==nil,"Settings closes cleanly")
+            if page=="sports" {
+                nav.setupSports(SportsSettings())
+                for _ in 0..<4 {nav.move(.down)}
+                nav.select();check(nav.panel==nil,"Manage sports returns directly to Sports")
+            }
+        }
+        print("PASS setup parents, room dismissal, review shortcuts, Settings over Sports and Manage sports")
+        let tuner=make("home",24,"tuner")
+        tuner.setup();tuner.move(.down);tuner.select()
+        tuner.move(.down);tuner.select();tuner.move(.down);tuner.move(.down)
+        tuner.select();tuner.back()
+        check(tuner.panel?.title=="Sports & IPTV" && tuner.panel?.cursor==3 && tuner.pending==nil,"cancel discovery preserves focus")
+        tuner.select();try await settle(tuner)
+        check(tuner.panel?.title=="Plex Live TV","DVR list")
+        tuner.back()
+        check(tuner.panel?.items[1].icon=="checkmark.square.fill" && tuner.panel?.cursor==3,"Back preserves draft subscriptions")
+        tuner.select();try await settle(tuner)
+        tuner.select();tuner.back()
+        check(tuner.panel?.title=="Plex Live TV" && tuner.pending==nil,"cancel channel lookup returns to DVR")
+        tuner.select();try await settle(tuner)
+        check(tuner.panel?.title=="Plex IPTV" && tuner.panel?.items.first?.name=="Use this tuner","channel preview")
+        tuner.back();check(tuner.panel?.title=="Plex Live TV","Back from preview")
+        tuner.move(.down);tuner.select()
+        check(tuner.panel?.title=="Sports & IPTV" && tuner.panel?.cursor==3,"explicit Back returns to draft")
+        tuner.back()
+        check(tuner.panel?.title=="Set up Luma" && SportsSettings.read(tuner.api.server)==SportsSettings(),"Back cannot reopen stale picker")
+        tuner.select();tuner.move(.down);tuner.select();tuner.move(.down);tuner.move(.down)
+        tuner.select();try await settle(tuner);tuner.select();try await settle(tuner);tuner.select()
+        check(tuner.panel?.title=="Sports & IPTV" && tuner.panel?.cursor==5,"Use this tuner focuses Save")
+        tuner.select()
+        let savedSports=SportsSettings.read(tuner.api.server)
+        check(savedSports.tuner?.origin=="http://10.0.0.4:9292" && savedSports.providers==[.kayo],"Save sports persists selected tuner and app")
+        check(tuner.panel?.title=="Set up Luma","save returns to setup")
+        tuner.move(.down);tuner.select()
+        for _ in 0..<4 {tuner.move(.down)}
+        check(tuner.panel?.items[4].name=="Disconnect Plex IPTV","disconnect control")
+        tuner.select();tuner.select()
+        check(SportsSettings.read(tuner.api.server).tuner==nil,"disconnect and save")
+        print("PASS sports setup, cancellation, both Back actions, tuner opt-in and disconnect")
+        folders.setup();folders.move(.down);folders.select()
+        check(folders.panel?.title=="Sports & IPTV","sports directly available in onboarding")
+        folders.move(.down);folders.select();folders.select();folders.back();folders.back()
+        check(SportsSettings.read(folders.api.server).providers.isEmpty,"Back discards sports edits")
+        folders.setup();folders.move(.down);folders.select();folders.move(.down);folders.select()
+        folders.move(.down);folders.select();folders.move(.down);folders.move(.down);folders.select()
+        check(folders.panel?.title=="Set up Luma" && SportsSettings.read(folders.api.server).providers==[.foxtel,.kayo],"choose Foxtel and Kayo from remote")
+        folders.move(.down);folders.move(.down);folders.select()
+        check(folders.settingUpRoom && folders.panel==nil,"open room setup")
+        folders.settingUpRoom=false
         folders.setup();folders.select();folders.select();folders.back();folders.back()
         check(folders.panel==nil && folders.prefs.stringArray(forKey:folders.scope+"services.au")==nil,"setup back discards edits")
         do {

@@ -70,7 +70,7 @@ struct PlaybackInfo:View {
                 Divider()
                 row("film",session.info.file?.quality ?? "Original file")
                 row("speaker.wave.2",session.path.isEmpty ? session.info.audio?.label ?? "Automatic":session.path)
-                if HandoffRoom.local != nil {row("hifispeaker.2","Denon input    "+signal)}
+                if HandoffRoom.saved(for:session.api.server) != nil {row("hifispeaker.2","Denon input    "+signal)}
                 row("captions.bubble",session.info.subtitle?.label ?? "Subtitles off")
                 if let next=session.nextEpisode {row("forward.end.fill","Up next    "+next.badge+"   "+session.visibleEpisode(next).name)}
                 Text("Back to playback").font(.system(size:24)).foregroundStyle(.white.opacity(0.75))
@@ -78,7 +78,7 @@ struct PlaybackInfo:View {
                 .padding(40).background(Color.ink,in:RoundedRectangle(cornerRadius:32))
         }.task(id:t.id){
             signal="Checking receiver…"
-            guard let room=HandoffRoom.local else{return}
+            guard let room=HandoffRoom.saved(for:session.api.server) else{return}
             let io=HandoffNetwork(api:session.api,room:room)
             while !Task.isCancelled {
                 let reading=try? await io.liveSignal()

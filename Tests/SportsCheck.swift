@@ -195,6 +195,38 @@ private final class MockSport:URLProtocol {
         invalid=mockDVR
         var dev=mockDVR.many("Device")[0];dev["uri"]="http://192.168.44.12:9191/hdhr";invalid["Device"]=[dev]
         check(SportsDVR(invalid,server:server)==nil,"different host")
+        let tuners=SportsTuner.choices([invalid,mockDVR],server:server)
+        check(tuners.count==2 && tuners.first?.origin=="http://192.168.44.12:9191","separate Plex tuner allowed by selection")
+        check(SportsDVR(mockDVR,server:server,selection:tuners[0])==nil,"changed endpoint rejected")
+        check(SportsDVR(invalid,server:server,selection:tuners[0])?.device=="5","selected endpoint verified")
+        check(SportsTuner.choices([mockDVR],server:child).isEmpty,"no child discovery")
+        for uri in ["http://example.invalid:1234","https://10.0.0.8:8080","http://127.0.0.1:9191","http://10.0.0.1:0","http://10.0.0.1:8080/a","http://10.0.0.1:8080?test","http://10.0.0.1:65536"] {
+            check(!SportsTuner(origin:uri,device:"5",dvrID:"2").valid,"reject unexpected tuner")
+        }
+        let suite="Sports."+UUID().uuidString
+        let prefs=UserDefaults(suiteName:suite)!
+        defer {prefs.removePersistentDomain(forName:suite)}
+        check(SportsSettings.read(server,prefs:prefs)==SportsSettings(),"opt in only")
+        for mask in 0..<16 {
+            let enabled=SportsApp.allCases.enumerated().compactMap{mask & (1 << $0.offset) != 0 ? $0.element:nil}
+            let settings=SportsSettings(providers:Set(enabled),tuner:mask>=8 ? tuners.last:nil)
+            settings.save(server,prefs:prefs)
+            check(SportsSettings.read(server,prefs:prefs)==settings,"persist choices")
+            check(SportsSettings.read(child,prefs:prefs)==SportsSettings(),"no child room settings")
+            var state=SportsBoard();state.configure(settings)
+            if mask>=8 {state.enter()}else{check(state.tabs.isEmpty,"app-only guide hidden")}
+            for app in enabled {
+                check(state.selectedApp==app && state.linkTitle==app.title,"dynamic link order")
+                _=state.move(.down)
+            }
+            if mask>=8 {check(state.refreshSelected,"refresh present");_=state.move(.down)}
+            check(state.linkTitle=="Manage sports","can always edit sports")
+            _=state.move(.down)
+            check(state.link==state.manageIndex,"bottom clamps")
+            if mask<8 {check(state.move(.left),"left returns to sidebar")}
+        }
+        check(SportsApp.foxtel.url.absoluteString=="https://watch.foxtel.com.au/sport" && SportsApp.foxtel.store != nil,"Foxtel link")
+        check(SportsApp.kayo.url.absoluteString=="https://kayosports.com.au/schedule" && SportsApp.kayo.store != nil,"Kayo link")
         var unknown=mockRows[0];unknown["drm"]=nil
         check(dvr.stations([unknown],[]).isEmpty,"missing drm")
         var wrong=mockLineup;wrong["GuideName"]="Other"

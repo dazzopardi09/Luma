@@ -32,13 +32,68 @@ enum SportNetwork {
     }
 }
 
-enum SportsApp:Int,CaseIterable,Identifiable {
-    case stan
-    var id:Int {rawValue}
-    var title:String {"Stan Sport"}
-    var url:URL {URL(string:"https://play.stan.com.au/sport")!}
-    var web:URL {URL(string:"https://www.stan.com.au/watch/sport")!}
+enum SportsApp:String,CaseIterable,Identifiable,Codable {
+    case stan,kayo,foxtel
+    var id:String {rawValue}
+    var title:String {
+        switch self {case .stan:return "Stan Sport";case .kayo:return "Kayo Sports";case .foxtel:return "Foxtel"}
+    }
+    var url:URL {
+        switch self {
+        case .stan:return URL(string:"https://play.stan.com.au/sport")!
+        case .kayo:return URL(string:"https://kayosports.com.au/schedule")!
+        case .foxtel:return URL(string:"https://watch.foxtel.com.au/sport")!
+        }
+    }
+    var web:URL {self == .stan ? URL(string:"https://www.stan.com.au/watch/sport")! : url}
+    var store:URL? {
+        let number:String
+        switch self {case .stan:return nil;case .kayo:number="1434518367";case .foxtel:number="569457984"}
+        return URL(string:"itms-apps://apps.apple.com/au/app/id"+number)
+    }
+}
 
+struct SportsSettings:Codable,Equatable {
+    var providers=Set<SportsApp>()
+    var tuner:SportsTuner?
+    var apps:[SportsApp] {SportsApp.allCases.filter(providers.contains)}
+    private static func key(_ server:PlexServer)->String {"plex."+server.scope+".sports.sources"}
+    static func read(_ server:PlexServer,prefs:UserDefaults = .standard)->Self {
+        guard server.viewer==nil,let data=prefs.data(forKey:key(server)),
+              let value=try? JSONDecoder().decode(Self.self,from:data),
+              value.tuner?.valid != false else{return Self()}
+        return value
+    }
+    func save(_ server:PlexServer,prefs:UserDefaults = .standard){
+        guard server.viewer==nil,tuner?.valid != false,let data=try? JSONEncoder().encode(self) else{return}
+        prefs.set(data,forKey:Self.key(server))
+    }
+}
+
+// Only Plex-advertised, private, canonical Dispatcharr endpoints can be
+// selected. The same device, path and DVR are rechecked before every tune.
+struct SportsTuner:Codable,Equatable {
+    let origin:String,device:String,dvrID:String
+    var valid:Bool {
+        guard device.numericKey,dvrID.numericKey,let u=URLComponents(string:origin),
+              let host=u.host,host.privateV4,let port=u.port,(1...65535).contains(port) else{return false}
+        return origin=="http://"+host+":"+String(port)
+    }
+    static func choices(_ rows:[Object],server:PlexServer)->[Self] {
+        guard server.viewer==nil,server.address.privateV4 else{return []}
+        var found=[Self]()
+        for d in rows {
+            for dev in d.many("Device") {
+                let uri=dev.s("uri")
+                guard uri.hasSuffix("/hdhr") else{continue}
+                let candidate=Self(origin:String(uri.dropLast(5)),device:dev.s("key"),dvrID:d.s("key"))
+                if candidate.valid,!found.contains(candidate),SportsDVR(d,server:server,selection:candidate) != nil {
+                    found.append(candidate)
+                }
+            }
+        }
+        return found
+    }
 }
 
 struct SportShow:Equatable {
@@ -87,6 +142,21 @@ struct SportChannel:Identifiable {
 
 // Keep the guide and focus independent of delivery. A refresh may reorder stations.
 struct SportsBoard {
+    var apps=[SportsApp.stan]
+    var guideEnabled=true
+    var tabs:[SportGroup] {
+        guard guideEnabled else{return []}
+        return SportGroup.allCases.filter{$0 != .stan || (apps.contains(.stan) && all.contains(where:{$0.network == .stan}))}
+    }
+    var selectedApp:SportsApp? {apps.indices.contains(link) ? apps[link]:nil}
+    var refreshSelected:Bool {guideEnabled && link==apps.count}
+    var manageIndex:Int {apps.count+(guideEnabled ? 1:0)}
+    mutating func configure(_ settings:SportsSettings) {
+        self=Self()
+        apps=settings.apps;guideEnabled=settings.tuner != nil
+        loading=guideEnabled
+        if !guideEnabled {area = .links}
+    }
     var all=[SportChannel]()
     var stars=Set<String>()
     var now=Int(Date().timeIntervalSince1970)
@@ -107,8 +177,8 @@ struct SportsBoard {
         }
     }
     var station:SportChannel? {let list=rows;return list.indices.contains(index) ? list[index]:nil}
-    var tabIndex:Int {SportGroup.allCases.firstIndex(of:tab)!}
-    var linkTitle:String {SportsApp(rawValue:link)?.title ?? "Refresh guide"}
+    var tabIndex:Int {tabs.firstIndex(of:tab) ?? 0}
+    var linkTitle:String {selectedApp?.title ?? (refreshSelected ? "Refresh guide":"Manage sports")}
     var selection:String {
         switch area {
         case .links:return linkTitle
@@ -131,6 +201,7 @@ struct SportsBoard {
         self.guideMissing=guideMissing
         let id=station?.id
         all=items;now=time;loading=false;failed=false
+        if !tabs.contains(tab) {tab = .now}
         index=rows.firstIndex{$0.id==id} ?? min(index,max(0,rows.count-1))
         if rows.isEmpty && area == .stations {area = .filters}
     }
@@ -150,7 +221,8 @@ struct SportsBoard {
     mutating func move(_ d:Direction)->Bool {
         switch area {
         case .filters:
-            let tabs=SportGroup.allCases
+            let tabs=self.tabs
+            if tabs.isEmpty {area = .links;return d == .left}
             if d == .left && tabIndex==0 {return true}
             if d == .right && tabIndex==tabs.count-1 {area = .links;return false}
             if d == .right || d == .left {tab=tabs[tabIndex+(d == .left ? -1:1)];index=0}
@@ -161,10 +233,11 @@ struct SportsBoard {
             if d == .down {index=min(index+1,max(0,rows.count-1))}
             if d == .right {area = .links}
         case .links:
+            if d == .left && !guideEnabled {return true}
             if d == .left {area=rows.isEmpty ? .filters:.stations}
             if d == .right {return false}
-            if d == .down {link=min(SportsApp.allCases.count,link+1)}
-            if d == .up {if link==0 {area = .filters}else{link-=1}}
+            if d == .down {link=min(manageIndex,link+1)}
+            if d == .up {if link==0 {if guideEnabled {area = .filters}}else{link-=1}}
         }
         return false
     }
@@ -173,13 +246,14 @@ struct SportsBoard {
 struct SportsDVR {
     let origin:String,device:String,guide:String,dvrID:String
     let enabled:[String:String]
-    init?(_ d:Object,server:PlexServer) {
+    init?(_ d:Object,server:PlexServer,selection:SportsTuner?=nil) {
         guard server.viewer==nil,server.address.privateV4,d.s("key").numericKey,
               d.s("epgIdentifier")=="tv.plex.providers.epg.xmltv:"+d.s("key") else{return nil}
-        let root="http://"+server.address+":9191"
+        if let selection {guard selection.valid,selection.dvrID==d.s("key") else{return nil}}
+        let root=selection?.origin ?? ("http://"+server.address+":9191")
         guard let dev=d.many("Device").first(where:{
             $0.s("state")=="enabled" && $0.s("status")=="alive" && $0.s("model")=="Dispatcharr HDHomeRun" &&
-            $0.s("uri")==root+"/hdhr" && $0.s("key").numericKey
+            $0.s("uri")==root+"/hdhr" && $0.s("key").numericKey && (selection==nil || selection?.device==$0.s("key"))
         }) else{return nil}
         dvrID=d.s("key");origin=root;device=dev.s("key");guide=d.s("epgIdentifier")
         var mapping=[String:String]()
@@ -251,10 +325,19 @@ struct SportSession {
 struct SportsFeed {
     let api:PlexAPI
     var tuner=PlexAPI.session
+    var selection:SportsTuner?
+    static func configured(_ api:PlexAPI)throws->Self {
+        guard let selected=SportsSettings.read(api.server).tuner else{throw PlexProblem.declined}
+        return Self(api:api,selection:selected)
+    }
+    func choices()async throws->[SportsTuner] {
+        guard api.server.viewer==nil else{throw PlexProblem.declined}
+        return SportsTuner.choices(try await api.container("/livetv/dvrs").many("Dvr"),server:api.server)
+    }
     func load(time:Int,guide:Bool=true)async throws->(SportsDVR,[SportChannel],Bool){
         guard api.server.viewer==nil else{throw PlexProblem.declined}
         let response=try await api.container("/livetv/dvrs")
-        guard let dvr=response.many("Dvr").compactMap({SportsDVR($0,server:api.server)}).first else{throw PlexProblem.missing}
+        guard let dvr=response.many("Dvr").compactMap({SportsDVR($0,server:api.server,selection:selection)}).first else{throw PlexProblem.missing}
         let list=try await api.container("/media/grabbers/devices/"+dvr.device+"/channels")
         var events=[Object]()
         if guide {

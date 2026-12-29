@@ -123,7 +123,7 @@ struct HandoffFlow {
                 }
                 try await ready(plan,onPlayer:true)
             }
-            await update("Requesting the film on the second player…")
+            await update("Requesting the title on the second player…")
             try Task.checkCancellation()
             let startTime=ProcessInfo.processInfo.systemUptime
             sent = true

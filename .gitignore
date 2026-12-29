@@ -51,3 +51,5 @@ __pycache__/
 *.keystore
 *.keychain*
 ._*
+/.luma-pair-*/
+LumaSetup.bin

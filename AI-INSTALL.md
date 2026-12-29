@@ -37,7 +37,13 @@ on this Mac and stop at each step where I need to approve something myself.
    my local server, Services and sound, Plex only or my services, choosing my
    speakers, and Save and go Home. Let me enter all codes and passwords in
    the official app or site. Never ask me to paste them or tokens into chat.
-7. Ask me to select a test title. Check playback, pause, resume and Back with
+7. Offer Sports & IPTV and Shield & receiver from Set up Luma. Select only
+   subscriptions I confirm. Use the existing Plex DVR, with no server edits.
+   Guide me through Check devices with Plex idle and the Denon on Apple TV.
+   Start with Ask. If I want wake, show me how to run the one-time helper
+   in INSTALL.md myself. Keep the Shield code and pairing material private.
+   Ask before starting a stream, waking a device or changing any input.
+8. Ask me to select a test title. Check playback, pause, resume and Back with
    me. Warn me this can update Plex viewing history. Don't edit my library.
    Confirm I can reopen Luma from the TV Home Screen. Explain how to renew
    from the same project. Tell me what passed and what still needs my input.

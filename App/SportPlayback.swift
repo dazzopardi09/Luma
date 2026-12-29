@@ -113,7 +113,8 @@ private struct LiveSportSurface:UIViewControllerRepresentable {
         let vc=AVPlayerViewController()
         vc.allowsPictureInPicturePlayback=false
         vc.player=context.coordinator.player
-        context.coordinator.start(channel,feed:SportsFeed(api:api),prepared:prepared,finish:finish)
+        guard let feed=try? SportsFeed.configured(api) else{DispatchQueue.main.async{finish(true)};return vc}
+        context.coordinator.start(channel,feed:feed,prepared:prepared,finish:finish)
         return vc
     }
     func updateUIViewController(_ vc:AVPlayerViewController,context:Context){}

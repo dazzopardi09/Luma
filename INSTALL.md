@@ -53,6 +53,7 @@ If Xcode won't sign in to GitHub, use [GitHub Desktop](https://desktop.github.co
 2. Allow local network access if asked. In **Confirm your Plex account**, select your server. Prefer a secure connection. If **Trust this local network?** appears, choose **Cancel** unless you understand and accept the warning about unencrypted traffic.
 3. In **Set up Luma**, choose **Services and sound**. Choose **Plex only**, or tick the services you use and choose **Next**. If the setup panel didn't appear, open **Settings → Set up Luma** from the sidebar.
 4. Choose **TV speakers**, **Soundbar** or **AV receiver**, then **Save and go Home**. This records your setup. Apple TV still handles audio output.
+5. For extra sources choose **Save and set up sports** or **Save and set up Shield** instead. Both are optional. Reopen **Settings → Set up Luma** any time to add the other one. Use your main Plex account for these steps.
 
 ## 6. Try it with the remote
 
@@ -74,13 +75,45 @@ With a free Apple Account, reopen the same project, select the same Team and TV 
 | No Plex server | Check your phone can reach your library at home. Check the selected Plex account and Luma's Local Network permission on Apple TV. Remote-only and relay connections aren't supported here. |
 | App stops opening after a week | Repeat the renewal step above. This is separate from your Plex sign-in. |
 
-## Optional comparison with a Shield
+## Sports and IPTV
 
-Luma installs on the Apple TV. A Shield is optional. To compare audio, play the same Plex title, version and audio track in Luma on Apple TV and in Plex on the Shield. Check the receiver’s input information on each device. Keep the listening level comfortable. A comparison can update watch progress. This project does not include a pre-paired receiver or automatic Shield setup.
+1. Open **Set up Luma → Sports & IPTV**. Select only the apps you use. Stan Sport is separate from Stan. You can leave every box empty.
+2. Choose **Save sports**. In **Sports**, try a selected app. Luma requests [Kayo’s schedule](https://kayosports.com.au/schedule), [Foxtel’s sport page](https://watch.foxtel.com.au/sport) or Stan Sport. Sign in inside the provider’s app. If the app cannot take the link, try **Open in App Store** where offered, or scan the phone link. App support, subscriptions and sports rights vary.
+3. For a guide, open **Manage sports → Connect Plex IPTV**. Choose the DVR and address you recognise. Check the number of sports channels and select **Use this tuner → Save sports**. The check reads Plex listings without playing a channel.
+4. Open **Plex Live TV** in Sports. Choose a channel to play it, or hold Select to save it. A live stream uses a tuner connection. **Manage sports → Disconnect Plex IPTV → Save sports** removes it from Luma.
+
+This build reads an existing enabled Dispatcharr HDHomeRun tuner with an XMLTV guide in Plex. Plex must advertise a local IPv4 HTTP address with an explicit port and the /hdhr path. The tuner may run on a different home machine. Only mapped, non-DRM channels whose names match recognised sports networks appear. Check Plex Live TV first if the list is empty. Luma does not ingest raw playlists, store IPTV passwords or create a tuner. App shortcuts do not populate the guide.
+
+## Shield and receiver
+
+Skip this if you only watch on Apple TV. For automatic handoff, both players need their own HDMI inputs on a compatible Denon AVR with network control on port 8080. Keep the devices on the same trusted LAN as Plex and use stable local IP addresses.
+
+1. On the Shield, open Plex on the same profile as Luma. Enable remote control if Plex offers that setting. For unattended wake, Plex must resume that profile without a picker. Only enable automatic sign-in if everyone using the Shield should have that access.
+2. Check that Plex on the Shield can already Direct Play your file with HDMI passthrough. Stop playback. Leave Plex open and return to the Apple TV input. If the Shield sleeps when you change inputs, check its HDMI-CEC power settings. Leave Zone 2 off for handoff.
+3. Choose **Set up Luma → Shield & receiver**. Enter the Denon and Shield addresses from their network settings. Press Select on each input row to cycle through the inputs. Use the original names, even if you renamed them on the receiver. Choose **Check devices**. It reads status without playing anything or switching inputs.
+4. Confirm the Plex profile. Select the playback row to cycle **Ask**, **Automatic** and **Off**. Start with Ask. For automatic wake, follow the pairing step below before saving. Otherwise leave Plex open and idle on the Shield.
+5. Choose **Save room**. Play an eligible title from Luma and check the receiver’s input information. To change modes later use **Settings → Second player**. To remove the saved mapping and local wake key choose **Shield & receiver → Forget room**.
+
+Only single-version movies and episodes with a compatible selected lossless track, matching subtitles and a clear language choice qualify. Choose the movie or episode directly in Luma. Autoplay inside an Apple TV playback queue stays on Apple TV. An ambiguous track may require confirmation. An unavailable or busy player can prevent handoff. **Playback Options → Play on** can override the destination for one title. The Shield runs Plex for both video and sound. Luma switches inputs before starting playback and can only verify the active Plex profile after playback starts. If the wrong profile appears, stop on the Shield and switch profiles there. Use its remote during playback. Luma checks Plex Direct Play and attempts to return the receiver after stopping. If a manual input change, profile mismatch or interruption ends monitoring, select the Apple TV input yourself.
+
+### Optional wake and launch
+
+Pair once while Xcode can still reach the Apple TV. Skip this if you prefer to open Plex on the Shield yourself.
+
+1. On the Playback step select **Pair for wake**. Note the Shield address and Luma App ID on screen. Leave this page open.
+2. On the Mac, in Finder, right-click the cloned Luma folder and choose **New Terminal at Folder** under Services. Run this command from that folder.
+
+       python3 Scripts/pair_shield.py
+
+3. Type the Shield address, Apple TV name from Xcode and the displayed App ID. When prompted, switch to the Shield input. Enter the six characters shown on the Shield into Terminal. Keep the code private.
+4. Return to the Apple TV input and follow the Terminal prompt. In Luma choose **Import pairing** within 15 minutes, then **Save room**. If the screen closed, repeat Check devices and open Pair for wake. The Mac can now sleep unless it hosts your media.
+5. With both devices idle, try an eligible film from Luma. Check whether Plex opened on the right profile, the receiver switched and the film resumed correctly. Note the actual input format displayed on the receiver. Direct Play alone cannot prove what came over HDMI.
+
+The helper uses the Mac’s Python 3, OpenSSL and Xcode. It creates a new remote identity in a temporary local folder, passes it to Luma over the paired developer connection and removes the local files on exit. Luma reads and removes the transfer file on import, checks the Shield certificate and saves the wake key in the device-only Keychain when you save the room. No helper keeps running. If pairing fails, leave Plex open or retry pairing with both devices awake.
 
 ## Optional features
 
-Streaming opens the relevant provider app. Install and sign in to that app separately. Availability depends on the title and region. For Sports, Stan Sport requires its add-on. In-app Plex Live TV requires a compatible enabled Dispatcharr HDHomeRun tuner with XMLTV on the Plex server's private IPv4 address and port 9191. No new tuner or IPTV service is installed.
+For combined results choose **Streaming → Search Plex and streaming** or **Search → Include streaming via Plex Discover**. Streaming uses Australian Plex Discover listings and links for the services you choose. Install and sign in to the provider apps separately. Search can include Discover titles outside your subscriptions. Listings are not a complete copy of your personal accounts. The destination app decides how Back returns to Luma.
 
 Trakt is optional and requires a registered public client ID supplied by the builder. This project includes no owner's login, private app registration, receiver pairing, watch history, companion server or signing renewal service. A decoder or a silent audio format check does not enable HDMI bitstream passthrough.
 

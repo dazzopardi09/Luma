@@ -123,6 +123,23 @@ func directChecks() async {
     android.resources=Data("""
     <MediaContainer><Player machineIdentifier="test-remote" product="Plex for Android (TV)" platform="Android" deviceClass="stb" protocolVersion="1" protocolCapabilities="timeline,playback,provider-playback,mirror,playqueues"/></MediaContainer>
     """.utf8)
+    let setup=DirectStub()
+    setup.resources=android.resources
+    let discovered=try? await CompanionRoute.identify(room:room,client:server.client,request:setup.respond)
+    precondition(discovered==id && setup.requests.map{$0.url!.path}==["/resources"])
+    let unsupported=try? await CompanionRoute.identify(room:room,client:server.client,request:DirectStub().respond)
+    precondition(unsupported==nil)
+    let suite="Room."+UUID().uuidString
+    let prefs=UserDefaults(suiteName:suite)!
+    defer {prefs.removePersistentDomain(forName:suite)}
+    try! early.save(for:server,prefs:prefs)
+    precondition(HandoffRoom.saved(for:server,prefs:prefs)?.playerID==id)
+    var child=server;child.viewer=Viewer(name:"child",libraries:[])
+    precondition(HandoffRoom.saved(for:child,prefs:prefs)==nil)
+    let other=PlexServer(name:"mock",id:"source",token:"different",client:"controller",base:server.base)
+    precondition(HandoffRoom.saved(for:other,prefs:prefs)==nil)
+    precondition(HandoffRoom.profiles(["Account":[["id":1,"name":"Owner"],["id":"bad","name":"Other"]]]).map(\.id)==["1"])
+    print("PASS read-only Shield identification, profile validation, server and viewer isolation")
     var configured=net(android,early)
     configured.testSource={"BD"}
     try! await configured.send(movie,queue:"12",target:id)

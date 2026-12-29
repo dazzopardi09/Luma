@@ -190,7 +190,7 @@ enum PicksCheck {
         let undo=m.panel!.items.firstIndex{$0.name=="Clear streaming status"}!
         m.panel?.cursor=undo;m.select()
         check(m.marker(listing) == .empty,"manual status reversible")
-        m.setup();m.move(.down);m.select()
+        m.setup();m.move(.down);m.move(.down);m.move(.down);m.select()
         check(m.panel?.title=="Trakt history","optional Trakt onboarding")
         print("PASS",count,"recommendation, profile isolation, advice and navigation checks")
     }

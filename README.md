@@ -2,7 +2,7 @@
 
 Browse your Plex library, pick up the next episode and find where to watch a film with the Siri Remote. Luma runs on Apple TV and talks directly to your home Plex server. The Mac can sleep once installed if it doesn't host Plex or your media.
 
-**Build 66 · Private testing · tvOS 18 or later**
+**Build 67 · Private testing · tvOS 18 or later**
 
 ## How do I put it on my TV?
 
@@ -17,11 +17,21 @@ This repository is private. Accept the owner's invitation on GitHub with your ow
 ## First evening with Luma
 
 - Choose **Link Plex**, approve the code on your phone and select your local server.
-- Start with **Plex only**. Pick your sound system and choose **Save and go Home**.
+- In **Set up Luma**, pick **Services and sound**. Tick the services you use or choose **Plex only**. Choose your speakers and save.
 - Open **Movies** or **TV Shows**. Pause on a poster to read the summary. Use **Playback Options** on a title to change sound or subtitles.
 - Hold the centre button on a sidebar item to reorder or hide sections. Return to **Settings → Set up Luma** to change services later.
 
-Streaming services open their own apps and require their own subscriptions. Sports can show Stan Sport and compatible Plex Live TV channels. See [requirements and limitations](INSTALL.md#optional-features). Luma does not provide TV channels, subscriptions or system-wide TrueHD Atmos or DTS:X passthrough.
+### Bring your own setup
+
+| In Set up Luma | What you can do |
+| --- | --- |
+| Services and sound | Choose Australian streaming tabs. Search Plex and Discover together. Sign in and watch in the provider’s own app. |
+| [Sports & IPTV](INSTALL.md#sports-and-iptv) | Select Stan Sport, Kayo Sports or Foxtel shortcuts. Connect compatible Plex Live TV to browse the guide and play your sports channels inside Luma. |
+| [Shield & receiver](INSTALL.md#shield-and-receiver) | Set up a compatible networked Denon and Plex on NVIDIA Shield. Choose Ask or Automatic for eligible TrueHD and DTS-HD movies and episodes, including Atmos and DTS:X. |
+
+The Shield plays the entire title over its HDMI connection. Luma can switch the receiver back when Plex stops. For wake and launch, use the [one-time Mac pairing step](INSTALL.md#optional-wake-and-launch). Without it, leave Plex open on the Shield. Apple TV’s own HDMI audio behaviour stays the same.
+
+These are private beta features. Check [requirements and limitations](INSTALL.md#optional-features) before testing. Luma supplies no subscriptions or channels.
 
 ## Help improve Luma
 

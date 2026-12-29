@@ -40,7 +40,7 @@ enum Service:String,CaseIterable {
         }
     }
     static func selected(_ ids:[String]?)->[Service] {
-        guard let ids else{return [.netflix,.stan]}
+        guard let ids else{return []}
         return allCases.filter{ids.contains($0.rawValue)}
     }
 }
@@ -91,7 +91,7 @@ struct Offer {
     static func choices(_ rows:[Object],preferred:[Service])->[Offer] {
         var map=[Service:Offer]()
         for o in rows.compactMap(Offer.init) where map[o.service]?.app==nil {map[o.service]=o}
-        return (preferred+Service.allCases.filter{!preferred.contains($0)}).compactMap{map[$0]}
+        return preferred.compactMap{map[$0]}
     }
 }
 struct Discover {

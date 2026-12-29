@@ -21,25 +21,44 @@ struct ShieldCredential:Codable {
         else{throw ShieldProblem.unpaired}
         return try decode(data,matching:id)
     }
-    #if LUMA_PAIR_SETUP
-    // One-time import via the paired developer connection. The normal app
-    // has no importer, no bundled identity and no network pairing endpoint.
-    static func provision(_ id:String)throws {
-        let url=FileManager.default.urls(for:.cachesDirectory,in:.userDomainMask)[0].appendingPathComponent("LumaSetup.bin")
-        if FileManager.default.fileExists(atPath:url.path) {
-            defer {try? FileManager.default.removeItem(at:url)}
-            let data=try Data(contentsOf:url)
-            let credential=try decode(data,matching:id)
-            _=try credential.identity()
-            let q=query(id)
-            let fields:[String:Any]=[kSecValueData as String:data,kSecAttrAccessible as String:kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]
-            var status=SecItemAdd(q.merging(fields){$1} as CFDictionary,nil)
-            if status==errSecDuplicateItem {status=SecItemUpdate(q as CFDictionary,fields as CFDictionary)}
-            guard status==errSecSuccess else {throw ShieldProblem.unpaired}
+    struct Delivery:Codable {
+        let address:String,credential:Data,created:Date
+        func unpack(for host:String,now:Date=Date())throws->(String,ShieldCredential) {
+            guard address.privateV4,address==host,(-60...900).contains(now.timeIntervalSince(created)) else{throw ShieldProblem.unpaired}
+            let id=SHA256.hash(data:credential).map{String(format:"%02x",$0)}.joined()
+            let value=try ShieldCredential.decode(credential,matching:id)
+            guard SecCertificateCreateWithData(nil,value.peer as CFData) != nil else{throw ShieldProblem.unpaired}
+            _=try value.identity()
+            return (id,value)
         }
+    }
+    // Read once on explicit request, only from our developer-paired app sandbox.
+    // A successful pinned, command-free connection is required before saving.
+    static func receive(host:String)async throws->(String,Data) {
+        let url=FileManager.default.urls(for:.cachesDirectory,in:.userDomainMask)[0].appendingPathComponent("LumaSetup.bin")
+        let delivery:Delivery
+        do {
+            defer {try? FileManager.default.removeItem(at:url)}
+            let info=try url.resourceValues(forKeys:[.fileSizeKey,.isRegularFileKey,.isSymbolicLinkKey])
+            guard info.isRegularFile==true,info.isSymbolicLink != true,(info.fileSize ?? Int.max)<70000 else{throw ShieldProblem.unpaired}
+            delivery=try PropertyListDecoder().decode(Delivery.self,from:Data(contentsOf:url))
+        }
+        let (id,credential)=try delivery.unpack(for:host)
+        let remote=try ShieldRemote(host:host,credential:credential)
+        _=try await remote.connect(launch:false)
+        try Task.checkCancellation()
+        return (id,delivery.credential)
+    }
+    static func store(_ data:Data,id:String)throws {
+        _=try decode(data,matching:id)
+        let q=query(id)
+        let fields:[String:Any]=[kSecValueData as String:data,kSecAttrAccessible as String:kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]
+        var status=SecItemAdd(q.merging(fields){$1} as CFDictionary,nil)
+        if status==errSecDuplicateItem {status=SecItemUpdate(q as CFDictionary,fields as CFDictionary)}
+        guard status==errSecSuccess else {throw ShieldProblem.unpaired}
         _=try stored(id)
     }
-    #endif
+    static func forget(_ id:String){SecItemDelete(query(id) as CFDictionary)}
     func identity()throws->sec_identity_t {
         var result:CFArray?
         let q:[String:Any]=[kSecImportExportPassphrase as String:passphrase,kSecImportToMemoryOnly as String:true]

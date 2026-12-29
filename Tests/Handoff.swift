@@ -73,6 +73,7 @@ final class Fake: HandoffIO {
 }
 @main struct Checks {
     static func main() async {
+        if CommandLine.arguments.contains("--pairing"){try! PairingFixture.main();return}
         precondition(plan([first])?.format == .atmos && plan([next])?.format == .dtsX)
         precondition(plan([audio("dca","ma")])?.format == .master && plan([audio("truehd","")])?.format == .trueHD)
         for base in ["aac","ac3","eac3","dts","dca","flac"] { precondition(plan([audio(base,"Atmos")])==nil) }
@@ -87,7 +88,11 @@ final class Fake: HandoffIO {
         precondition(HandoffPlan.suggestion(SceneDetail(title:Title(item([unmarked,other]))!),at:4)==nil)
         var episode=item([first]);episode["type"]="episode"
         precondition(HandoffPlan(SceneDetail(title:Title(episode)!),at:4)==nil)
-        print("PASS no automatic unmarked dub, conflicting original, episode")
+        episode["grandparentRatingKey"]="25"
+        precondition(HandoffPlan(SceneDetail(title:Title(episode)!),at:4)?.format == .atmos)
+        episode=item([next]);episode["type"]="episode";episode["grandparentRatingKey"]="25"
+        precondition(HandoffPlan(SceneDetail(title:Title(episode)!),at:4)?.format == .dtsX)
+        print("PASS ambiguous tracks and incomplete episodes stay local, qualified Atmos and DTS:X episodes can transfer")
         let alt=audio("ac3","",language:"ita",selected:false,id:9)
         let mixed=[first,alt]
         precondition(plan(mixed)==nil)

@@ -300,6 +300,7 @@ struct Cinema:View {
         }
         .onChange(of:model.screen.selected?.id){_,_ in model.prefetch()}
         .onDisappear {model.pauseWarmup()}
+        .fullScreenCover(isPresented:$model.settingUpRoom,onDismiss:{model.setup()}){RoomSetup(model:model)}
         .fullScreenCover(isPresented:$model.editingMatch){SearchBox(query:model.repair?.query ?? "",matching:true,submit:model.searchMatch)}
         .fullScreenCover(isPresented:$model.naming){SearchBox(query:"",collection:true,submit:model.createGroup)}
         .fullScreenCover(isPresented:$model.switching){FamilyPicker(server:model.api.server,sections:model.sections,manage:model.managePeople,choose:chooseProfile)}

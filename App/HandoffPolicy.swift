@@ -29,7 +29,7 @@ struct HandoffPlan {
 
     init?(_ detail: SceneDetail, at seconds: Double) {
         let title = detail.title
-        guard title.type == "movie", title.mediaCount == 1, let file = detail.file, file.id.numericKey,
+        guard (title.type == "movie" || (title.type=="episode" && title.seriesID.numericKey)), title.id.numericKey, title.mediaCount == 1, let file = detail.file, file.id.numericKey,
               seconds.isFinite, seconds >= 0, seconds < title.duration,
               seconds < Double(Int32.max) / 1000 else { return nil }
         let tracks = file.streams.filter { $0.type == 2 }
@@ -99,16 +99,38 @@ struct HandoffRoom: Codable {
             guard remoteLink.utf8.count==64,remoteLink.allSatisfy({$0.isHexDigit}),
                   selectBeforePlay==true else{return false}
         }
-        let sources = ["BD","MPLAY","DVD","GAME","SAT/CBL","AUX1","AUX2"]
+        let sources=Self.inputs
         if selectBeforePlay == true && (playerID?.isEmpty != false || serverID?.isEmpty != false) {return false}
         return account.numericKey && host.privateV4 && address.privateV4 && host != address &&
             sources.contains(home) && sources.contains(player) && home != player
     }
-    static var local: Self? {
+    static func profiles(_ response:Object)->[(id:String,name:String)] {
+        var seen=Set<String>()
+        return response.many("Account").compactMap {row in
+            let id=row.s("id"),name=row.s("name").trimmingCharacters(in:.whitespacesAndNewlines)
+            guard id.numericKey,!name.isEmpty,seen.insert(id).inserted else{return nil}
+            return (id,String(name.prefix(48)))
+        }
+    }
+    static let inputs=["BD","MPLAY","DVD","GAME","SAT/CBL","AUX1","AUX2"]
+    static func key(_ server:PlexServer)->String {"plex."+server.scope+".handoff.v1"}
+    static func saved(for server:PlexServer,prefs:UserDefaults = .standard)->Self? {
+        guard server.viewer==nil else{return nil}
+        if let data=prefs.data(forKey:key(server)) {
+            guard let room=try? JSONDecoder().decode(Self.self,from:data),room.valid,room.serverID==server.id,
+                  room.selectBeforePlay==true else{return nil}
+            return room
+        }
+        // An older private installation may still carry its own room.
+        guard !prefs.bool(forKey:key(server)+".removed") else{return nil}
         guard let url = Bundle.main.url(forResource: "Handoff", withExtension: "plist"),
               let room = try? PropertyListDecoder().decode(Self.self, from: Data(contentsOf: url)),
-              room.valid else { return nil }
+              room.valid,room.serverID==server.id else { return nil }
         return room
+    }
+    func save(for server:PlexServer,prefs:UserDefaults = .standard)throws {
+        guard server.viewer==nil,server.id==serverID,valid,selectBeforePlay==true else{throw PlexProblem.invalid}
+        prefs.set(try JSONEncoder().encode(self),forKey:Self.key(server))
     }
 }
 

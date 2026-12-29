@@ -34,7 +34,7 @@ required = {".gitignore", "README.md", "AI-INSTALL.md", "INSTALL.md", "CONTRIBUT
             "THIRD_PARTY.md", "LICENSE.md", "Info.plist", "build.sh", "fetch.py",
             "Luma.xcodeproj/project.pbxproj", "Luma.xcodeproj/xcshareddata/xcschemes/Luma.xcscheme",
             "App/Luma.swift", "App/PlexSportStream.swift", "Core/Player.m", "Branding/Assets.car",
-            "Branding/Icon.swift", "Scripts/environment.sh", "Scripts/deps.sh", "Tests/SportsPlayer.fixture"}
+            "Branding/Icon.swift", "Scripts/environment.sh", "Scripts/deps.sh", "Scripts/pair_shield.py", "Tests/SportsPlayer.fixture"}
 require(required <= names, "missing files " + str(required - names))
 allowed = re.compile(r"(?:App/(?!Review\.swift)[^/]+\.swift|Core/[^/]+\.[hm]|Tests/(?!renew\.py)[^/]+\.(?:m|py|swift|sh)|(?:Branding|Scripts)/[^/]+\.sh)")
 pinned = {

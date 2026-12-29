@@ -32,7 +32,7 @@ import Foundation
         }
         var wrong=d;wrong["guid"]="plex://show/"+k
         check(Title.fromListing(wrong)==nil,"type must match")
-        check(Service.selected(nil)==[.netflix,.stan] && Service.selected([]).isEmpty,"preference defaults")
+        check(Service.selected(nil).isEmpty && Service.selected([]).isEmpty,"preference defaults")
         let s:Object=["country":"AU","offerType":"subscription","platform":"stan","platformUrl":"https://www.stan.com.au/watch/bump?code=untrusted"]
         check(Offer(s)?.web.absoluteString=="https://www.stan.com.au/watch/bump","clean link")
         let stan=Offer(s)!.web
@@ -53,7 +53,8 @@ import Foundation
         var n=s;n["platform"]="netflix";n["platformUrl"]="https://www.netflix.com/au/title/80192646"
         var ad=n;ad["platform"]="netflix-basic-with-ads"
         n["platformInfo"]=["tvOS":["url":"nflx://www.netflix.com/watch/80192646?source=topshelf"]]
-        let offers=Offer.choices([s,n,ad],preferred:[.netflix])
+        check(Offer.choices([s,n,ad],preferred:[.netflix]).map(\.service)==[.netflix],"only subscribed services")
+        let offers=Offer.choices([s,n,ad],preferred:[.netflix,.stan])
         check(offers.map(\.service)==[.netflix,.stan],"preferred provider and ad tier collapse")
         check(offers.first?.app?.absoluteString=="nflx://www.netflix.com/title/80192646","explicit Netflix title link")
         n["platformInfo"]=["tvOS":["url":"nflx://www.netflix.com/watch/45"]]

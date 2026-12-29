@@ -38,6 +38,19 @@ struct CompanionRoute {
         else { throw TransferIssue.unavailable }
         return try await probe(room:room,id:id,client:client,request:request)
     }
+    // Read only. Android TV may omit its advertisement from Plex /clients.
+    // Pin the actual player identifier, then let the normal route check the
+    // full advertisement and timeline before any choice can be saved.
+    static func identify(room:HandoffRoom,client:String,request:Request=exchange) async throws -> String {
+        let data=try await request(make(room:room,client:client,path:"/resources"))
+        let rows=try CompanionDocument.rows(data,child:"Player")
+        guard rows.count==1,let player=rows.first,player.s("platform")=="Android",
+              player.s("product").contains("Plex"),
+              player.s("deviceClass")=="stb" || player.s("product").contains("(TV)"),
+              !player.s("machineIdentifier").isEmpty,player.s("machineIdentifier") != client
+        else{throw TransferIssue.invalid}
+        return player.s("machineIdentifier")
+    }
     private static func probe(room:HandoffRoom,id:String,client:String,request:Request) async throws -> Self {
         try Task.checkCancellation()
         let resources=try await request(make(room:room,client:client,path:"/resources"))

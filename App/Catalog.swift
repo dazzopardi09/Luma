@@ -66,6 +66,7 @@ import SwiftUI
     private var clearFeedback:Task<Void,Never>?
     @Published var trailers:TrailerMenu?
     @Published var trailerPlayer:TrailerClip?
+    @Published var settingUpRoom=false
     @Published var sports=SportsBoard()
     @Published var sportsRefresh=0
     @Published var sportsCode:SportsApp?
@@ -289,6 +290,7 @@ import SwiftUI
         }
         if !force,whereTo.id==screen.key,!screen.rails.isEmpty {return}
         if whereTo.id=="sports" && !restricted {
+            sports.configure(SportsSettings.read(api.server))
             sports.stars=Set(prefs.stringArray(forKey:scope+"sports.v1") ?? [])
             screen=Browse(key:"sports",heading:"Sports")
             return
@@ -488,7 +490,12 @@ import SwiftUI
                 self.hidden=[];self.prefs.removeObject(forKey:self.scope+"hidden");self.home()},
             Choice("Network files and video links","folder"){self.files()},
             Choice("Sign out of "+api.server.name,"person.crop.circle"){
-                self.display("Forget Plex on this Apple TV?",[Choice("Cancel"){},Choice("Sign out","rectangle.portrait.and.arrow.right"){if self.unlinkHistory(){self.disconnect()}}])}
+                self.display("Forget Plex on this Apple TV?",[Choice("Cancel"){},Choice("Sign out","rectangle.portrait.and.arrow.right"){if self.unlinkHistory(){
+                    #if os(tvOS)
+                    self.forgetRoom()
+                    #endif
+                    self.disconnect()
+                }}])}
         ]
         if restricted {
             settings.removeAll{["Network files and video links","Sign out of "+api.server.name].contains($0.name)}
@@ -499,7 +506,7 @@ import SwiftUI
         },at:2)
         let profile=restricted ? "Switch profile":"Family profiles"
         settings.insert(Choice(profile,"person.2.fill"){self.managePeople = !self.restricted;self.switching=true},at:0)
-        if !restricted && HandoffRoom.local != nil {
+        if !restricted && HandoffRoom.saved(for:api.server) != nil {
             settings.insert(Choice("Second player   ·   " + transferMode,"tv.and.hifispeaker.fill"){self.configurePlayer()},at:1)
         }
         if !restricted {settings.insert(Choice("Set up Luma","sparkles"){self.setup()},at:0)}
@@ -850,7 +857,7 @@ import SwiftUI
         let choice=playerChoice
         let route=prefs.string(forKey:scope+"route."+d.title.id)
         if route=="local" {startHere(d,offset:offset);return}
-        guard let room=HandoffRoom.local, choice.mode != "Off",
+        guard let room=HandoffRoom.saved(for:api.server), choice.mode != "Off",
               let target=choice.target, !target.isEmpty else {
             startHere(d,offset:offset);return
         }
@@ -1090,8 +1097,31 @@ import SwiftUI
             if quick && menu.note != nil {return}
             panel=nil
             if menu.items.indices.contains(menu.cursor){menu.items[menu.cursor].act()}
+            // Keep the actual draft and focus behind a cancellable tuner request.
+            // Its result pushes the next page only after the read completes.
+            if pending != nil && ["Sports & IPTV","Plex Live TV"].contains(menu.title) {
+                panel=menu
+                return
+            }
+            // Saving a services draft commits it. Drop the editor pages, keeping
+            // the setup root and its real caller (Settings or first launch).
+            if menu.title=="Review setup",settingUpRoom || panel?.title=="Sports & IPTV" {
+                if let root=trail.lastIndex(where:{$0.title=="Set up Luma"}) {
+                    trail.removeSubrange((settingUpRoom ? root:root+1)...)
+                }
+                return
+            }
+            if settingUpRoom {return} // onDismiss rebuilds setup above the existing parent
             if let child=panel {
-                if child.title=="Languages & Subtitles",let parent=trail.lastIndex(where:{$0.title=="Languages & Subtitles"}) {
+                if child.title=="Sports & IPTV",let parent=trail.lastIndex(where:{$0.title==child.title}) {
+                    if child.cursor==0 {panel?.cursor=trail[parent].cursor}
+                    trail.removeSubrange(parent...)
+                }
+                else if menu.title=="Sports & IPTV",child.title=="Set up Luma",
+                        let root=trail.lastIndex(where:{$0.title==child.title}) {
+                    trail.removeSubrange(root...)
+                }
+                else if child.title=="Languages & Subtitles",let parent=trail.lastIndex(where:{$0.title=="Languages & Subtitles"}) {
                     trail.removeSubrange(parent...)
                 }else if menu.title=="Review setup" || (menu.title=="Saved version missing. Choose a copy" && child.title=="Playback Options") {trail=[]}
                 else if child.title=="Playback Options",let parent=trail.lastIndex(where:{$0.title=="Playback Options"}) {
@@ -1156,7 +1186,7 @@ import SwiftUI
             if sentToPlayer {
                 cancel()
                 sentToPlayer=false
-                error="Automatic return stopped. The film may still be playing. Use the second player’s remote to stop it."
+                error="Automatic return stopped. The title may still be playing. Use the second player’s remote to stop it."
             } else {cancel()}
             return
         }
@@ -1179,7 +1209,10 @@ import SwiftUI
             if panel?.title=="Choose services" && isStreaming {
                 panel=nil;trail=[];streaming();return
             }
-            panel=trail.popLast();return
+            let leavingSetup=panel?.title=="Set up Luma"
+            panel=trail.popLast()
+            if leavingSetup,panel?.title.hasPrefix("Settings")==true {settings()}
+            return
         }
         if let d=detail,d.line==3 {detail?.line=d.title.type=="show" ? 2:0;return}
         if detail != nil {
@@ -1194,7 +1227,7 @@ import SwiftUI
         if side != nil {return}
         if usingLetters {finishLetters(cancel:true);return}
         if libraryControlsFocused {folderCursor=selectedTab;return}
-        if isSports && sports.area != .filters {sports.area = .filters;return}
+        if isSports && sports.guideEnabled && sports.area != .filters {sports.area = .filters;return}
         if isStreaming && !screen.query.isEmpty {returnToStreaming();return}
         if libraryKind==nil && screen.isGrid && screen.row>0 && !toolbar && !isSearch && !isStreaming && !isList {
             toolbar=true;return
@@ -1876,11 +1909,80 @@ extension Catalog {
 
 
 extension Catalog {
+    func setupSports(_ draft:SportsSettings) {
+        guard !restricted else{return}
+        var choices=SportsApp.allCases.map {app in
+            Choice(app.title,draft.providers.contains(app) ? "checkmark.square.fill":"square"){
+                var updated=draft
+                if !updated.providers.insert(app).inserted {updated.providers.remove(app)}
+                self.setupSports(updated)
+            }
+        }
+        choices.append(Choice(draft.tuner==nil ? "Connect Plex IPTV":"Check or change Plex IPTV","antenna.radiowaves.left.and.right"){
+            self.findTuners(draft)
+        })
+        if draft.tuner != nil {
+            choices.append(Choice("Disconnect Plex IPTV","minus.circle"){
+                var updated=draft;updated.tuner=nil;self.setupSports(updated)
+            })
+        }
+        choices.append(Choice("Save sports","checkmark.circle.fill"){
+            draft.save(self.api.server)
+            self.sports.configure(draft)
+            self.sports.stars=Set(self.prefs.stringArray(forKey:self.scope+"sports.v1") ?? [])
+            self.sportsRefresh+=1
+            if self.trail.contains(where:{$0.title=="Set up Luma"}) {self.setup()} else {self.showFeedback("Sports saved")}
+        })
+        display("Sports & IPTV",choices)
+        panel?.note=(draft.tuner==nil ? "Select only the apps you use.":"Plex Live TV selected.")+" Sign in inside each app. Plex IPTV uses a Dispatcharr tuner already linked to Plex."
+    }
+
+    private func findTuners(_ draft:SportsSettings) {
+        run("Looking for Plex Live TV tuners…") {
+            let choices=try? await SportsFeed(api:self.api).choices()
+            guard !Task.isCancelled else{return}
+            let available=choices ?? []
+            var rows=available.map {tuner in
+                Choice("DVR "+tuner.dvrID+"   ·   "+String(tuner.origin.dropFirst(7))+"   ·   "+tuner.device,
+                       draft.tuner==tuner ? "checkmark.circle.fill":"antenna.radiowaves.left.and.right"){
+                    self.checkTuner(tuner,draft)
+                }
+            }
+            rows.append(Choice("Back to sports","chevron.left"){self.setupSports(draft)})
+            if let parent=self.panel {self.trail.append(parent)}
+            self.display("Plex Live TV",rows)
+            self.panel?.note=available.isEmpty ? "No compatible tuner found. In Plex, enable a local Dispatcharr HDHomeRun with XMLTV, then try again." : "Choose your tuner to check the channel list. This won’t start a stream."
+        }
+    }
+
+    private func checkTuner(_ tuner:SportsTuner,_ draft:SportsSettings) {
+        run("Checking sports channels…") {
+            let feed=SportsFeed(api:self.api,selection:tuner)
+            let result=try? await feed.load(time:Int(Date().timeIntervalSince1970))
+            guard !Task.isCancelled else{return}
+            let count=result?.1.count ?? 0
+            var actions=[Choice("Back to sports","chevron.left"){self.setupSports(draft)}]
+            if count>0 {
+                actions.insert(Choice("Use this tuner","checkmark"){
+                    var updated=draft;updated.tuner=tuner;self.setupSports(updated)
+                    let index=(self.panel?.items.count ?? 1)-1
+                    self.panel?.cursor=max(0,index)
+                },at:0)
+            }
+            if let parent=self.panel {self.trail.append(parent)}
+            self.display("Plex IPTV",actions)
+            self.panel?.note=count==0 ? "No compatible sports channels found. Check the tuner and channel mappings in Plex." :
+                "\(count) sports channels found. "+(result?.2==true ? "Guide unavailable. ":"")+"Choose Use this tuner, then Save sports."
+        }
+    }
+
     func setup(){
         guard !restricted else{return}
         let audio=prefs.string(forKey:scope+"equipment") ?? "TV speakers"
         display("Set up Luma",[
             Choice("Services and sound","chevron.right"){self.setupServices(self.preferred,audio)},
+            Choice("Sports & IPTV","sportscourt"){self.setupSports(SportsSettings.read(self.api.server))},
+            Choice("Shield & receiver","tv.and.hifispeaker.fill"){self.settingUpRoom=true},
             Choice("Trakt  ·  Optional","clock.arrow.circlepath"){self.traktMenu()},
             Choice("Network folders and video links","folder"){self.files()},
             Choice("Done","checkmark"){}
@@ -1897,7 +1999,7 @@ extension Catalog {
         items.append(Choice("Next","chevron.right"){self.setupAudio(selected,audio)})
         items.append(Choice("Plex only","film"){self.setupAudio([],audio)})
         display("Streaming services",items)
-        panel?.note="Choose tabs to show. Sign in inside each provider’s app. Find Plex Live TV and Stan Sport under Sports."
+        panel?.note="Choose tabs to show. Sign in inside each provider’s app. Configure sports separately in Sports & IPTV."
     }
     private func setupAudio(_ services:[Service],_ audio:String) {
         let types=["TV speakers","Soundbar","AV receiver"]
@@ -1916,9 +2018,8 @@ extension Catalog {
             self.showFeedback("Setup saved")
         }
         var items=[Choice("Save and go Home","checkmark.circle.fill"){save();self.side=nil;self.openHome()}]
-        if HandoffRoom.local != nil {
-            items.append(Choice("Save and configure second player","tv"){save();self.trail=[];self.configurePlayer()})
-        }
+        items.append(Choice("Save and set up sports","sportscourt"){save();self.setupSports(SportsSettings.read(self.api.server))})
+        items.append(Choice("Save and set up Shield","tv"){save();self.settingUpRoom=true})
         items.append(Choice("Cancel setup","xmark"){})
         display("Review setup",items)
         let names=services.isEmpty ? "Plex only":services.map(\.label).joined(separator:", ")

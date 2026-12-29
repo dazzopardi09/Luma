@@ -18,10 +18,26 @@ extension Catalog {
             if !quick || sports.area != .stations {return}
         }
         if sports.area == .links {
-            guard let app=SportsApp(rawValue:sports.link) else{sportsRefresh+=1;return}
+            guard let app=sports.selectedApp else{
+                if sports.refreshSelected {sportsRefresh+=1} else {setupSports(SportsSettings.read(api.server))}
+                return
+            }
             run("Opening "+app.title) {
                 let opened=await UIApplication.shared.open(app.url,options:[.universalLinksOnly:true])
-                if !opened && !Task.isCancelled && self.isSports {self.sportsCode=app}
+                guard !opened,!Task.isCancelled,self.isSports else{return}
+                if let store=app.store {
+                    self.display("Couldn’t open "+app.title,[
+                        Choice("Open in App Store","app.badge"){
+                            self.run("Opening App Store") {
+                                let shown=await UIApplication.shared.open(store)
+                                if !shown && !Task.isCancelled && self.isSports {self.sportsCode=app}
+                            }
+                        },
+                        Choice("Show phone link","qrcode"){self.sportsCode=app},
+                        Choice("Cancel"){}
+                    ])
+                    self.panel?.note="On the App Store page, choose Open or install the app and sign in."
+                } else {self.sportsCode=app}
             }
             return
         }
@@ -36,10 +52,10 @@ extension Catalog {
         sportPlayer=channel
     }
     func readSports()async {
-        guard isSports else{return}
+        guard isSports,sports.guideEnabled else{return}
         sports.loading=true
         do {
-            let (_,items,missing)=try await SportsFeed(api:api).load(time:Int(Date().timeIntervalSince1970))
+            let (_,items,missing)=try await SportsFeed.configured(api).load(time:Int(Date().timeIntervalSince1970))
             guard !Task.isCancelled,isSports else{return}
             sports.refresh(items,time:Int(Date().timeIntervalSince1970),guideMissing:missing)
         }catch {
@@ -54,7 +70,7 @@ struct SportsPage:View {
     @ObservedObject var model:Catalog
     @Environment(\.scenePhase) private var phase
     private var board:SportsBoard {model.sports}
-    private var refreshSelected:Bool {board.link == SportsApp.allCases.count}
+    private var refreshSelected:Bool {board.refreshSelected}
     private var focused:Bool {model.side==nil}
     private var tint:Color {Color(red:0.46,green:0.94,blue:0.77)}
     private var active:Bool {phase == .active && model.sportPlayer==nil && !model.switching}
@@ -63,7 +79,7 @@ struct SportsPage:View {
         if board.failed || board.all.isEmpty {return "No sports channels found. Check Plex Live TV and your Dispatcharr tuner."}
         if board.tab == .stars {return "Hold Select on any channel to save it here."}
         if board.guideMissing {return "Guide unavailable. Open Plex Live TV to browse channels or refresh the guide."}
-        if board.tab == .stan {return "No Stan events listed in the next six hours. Open Stan Sport for its full schedule."}
+        if board.tab == .stan {return "No Stan events listed in the next six hours."}
         if board.tab == .now {return "No programmes listed now. Choose Plex Live TV to browse your channels."}
         return "No channels match this filter."
     }
@@ -76,9 +92,17 @@ struct SportsPage:View {
                 Text(Date(timeIntervalSince1970:Double(board.now)),style:.time)
                     .font(.system(size:29,weight:.semibold)).monospacedDigit().foregroundStyle(tint)
             }.frame(height:82).padding(.bottom,22)
-            filters.padding(.bottom,36)
+            if board.guideEnabled {filters.padding(.bottom,36)}
             HStack(alignment:.top,spacing:36){
-                stations.frame(width:990)
+                if board.guideEnabled {stations.frame(width:990)}
+                else {
+                    VStack(alignment:.leading,spacing:24){
+                        Image(systemName:"sportscourt").font(.system(size:68)).foregroundStyle(tint)
+                        Text(board.apps.isEmpty ? "Make Sports yours":"Your sports apps").font(.system(size:52,weight:.bold))
+                        Text(board.apps.isEmpty ? "Choose your subscriptions or connect your Plex Live TV guide in Manage sports." : "Choose an app to watch there. Add Plex Live TV in Manage sports for a live guide and playback here.")
+                            .font(.system(size:32)).lineSpacing(6).foregroundStyle(.white.opacity(0.8)).frame(width:770,alignment:.leading)
+                    }.frame(width:990,height:460,alignment:.leading)
+                }
                 services.frame(width:376)
             }
             Spacer(minLength:8)
@@ -87,19 +111,19 @@ struct SportsPage:View {
                     Label(board.guideMissing && !channel.available(board.now) ? "Guide unavailable":channel.action(board.now),systemImage:channel.available(board.now) ? "play.fill":"clock")
                     Label(board.stars.contains(channel.id) ? "Hold Select to remove":"Hold Select to save",systemImage:"star")
                 }else if board.area == .links {
-                    Label(refreshSelected ? "Select to refresh":"Select to open app",systemImage:refreshSelected ? "arrow.clockwise":"arrow.up.right")
+                    Label(board.linkTitle,systemImage:refreshSelected ? "arrow.clockwise":board.selectedApp==nil ? "slider.horizontal.3":"arrow.up.right")
                 }else {
                     Label("Choose a filter",systemImage:"arrow.left.arrow.right")
                     Label(board.rows.isEmpty ? "Sports app":"Browse channels",systemImage:"arrow.down")
                 }
-                Label(board.area == .filters ? "Back to menu":"Back to filters",systemImage:"chevron.backward")
+                Label(!board.guideEnabled || board.area == .filters ? "Back to menu":"Back to filters",systemImage:"chevron.backward")
             }.font(.system(size:23,weight:.medium)).foregroundStyle(.white.opacity(0.74))
         }
         .padding(.leading,52).padding(.trailing,66).padding(.top,58).padding(.bottom,56)
         .frame(width:1520,height:1080,alignment:.topLeading)
         .background(RadialGradient(colors:[Color(red:0.04,green:0.23,blue:0.22),Color.ink],center:.topTrailing,startRadius:10,endRadius:1130))
         .task(id:"\(model.sportsRefresh)-\(active)"){
-            guard active else{return}
+            guard active,board.guideEnabled else{return}
             while !Task.isCancelled {
                 await model.readSports()
                 try? await Task.sleep(nanoseconds:60_000_000_000)
@@ -108,7 +132,7 @@ struct SportsPage:View {
     }
     var filters:some View {
         HStack(spacing:12) {
-            ForEach(SportGroup.allCases,id:\.self){tab in
+            ForEach(board.tabs,id:\.self){tab in
                 let selected=board.tab==tab
                 let hot=focused && selected && board.area == .filters
                 Text(tab.rawValue).font(.system(size:26,weight:.semibold)).lineLimit(1)
@@ -172,37 +196,38 @@ struct SportsPage:View {
     }
     var services:some View {
         VStack(alignment:.leading,spacing:12) {
-            Text("SPORTS APP").tracking(2).font(.system(size:21,weight:.bold)).foregroundStyle(tint).frame(height:35)
-            ForEach(SportsApp.allCases){app in
-                let hot=focused && board.area == .links && board.link==app.id
-                VStack(alignment:.leading,spacing:12){
-                    HStack{
-                        Image(systemName:"figure.soccer").font(.system(size:34,weight:.medium))
-                        Spacer()
-                        Image(systemName:"arrow.up.right").font(.system(size:25,weight:.semibold))
-                    }.padding(.bottom,12)
-                    Text(app.title).font(.system(size:36,weight:.bold))
-                    Text("Open sport in Stan").font(.system(size:23,weight:.medium)).opacity(0.86)
-                }.padding(.horizontal,26).frame(width:376,height:191,alignment:.leading)
-                .background(hot ? Color.white:Color(red:0.08,green:0.26,blue:0.53),in:RoundedRectangle(cornerRadius:20))
+            Text("MY SPORTS").tracking(2).font(.system(size:21,weight:.bold)).foregroundStyle(tint).frame(height:35)
+            ForEach(board.apps.indices,id:\.self){i in
+                let app=board.apps[i]
+                let hot=focused && board.area == .links && board.link==i
+                HStack {
+                    VStack(alignment:.leading,spacing:7){
+                        Text(app.title).font(.system(size:32,weight:.bold))
+                        Text(app == .kayo ? "Open schedule":"Open sport").font(.system(size:22,weight:.medium)).opacity(0.82)
+                    }
+                    Spacer()
+                    Image(systemName:"arrow.up.right").font(.system(size:23,weight:.semibold))
+                }.padding(.horizontal,24).frame(width:376,height:105)
+                .background(hot ? Color.white:Color(red:0.08,green:0.26,blue:0.35),in:RoundedRectangle(cornerRadius:18))
                 .foregroundStyle(hot ? Color.ink:.white)
             }
-            Text("Watch your Plex Live TV channels in Luma. Stan Sport opens in Stan.")
-                .font(.system(size:23)).lineSpacing(4).fixedSize(horizontal:false,vertical:true).foregroundStyle(.white.opacity(0.78)).padding(.vertical,12)
-            let hot=focused && board.area == .links && refreshSelected
-            Label("Refresh guide",systemImage:"arrow.clockwise").font(.system(size:25,weight:.semibold))
-                .frame(width:376,height:68)
-                .background(hot ? Color.white:.white.opacity(0.09),in:RoundedRectangle(cornerRadius:16))
-                .foregroundStyle(hot ? Color.ink:.white)
+            if board.guideEnabled {action("Refresh guide","arrow.clockwise",refreshSelected)}
+            action("Manage sports","slider.horizontal.3",board.link==board.manageIndex)
             if let note=model.feedback {
                 Text(note).font(.system(size:24,weight:.semibold))
                     .multilineTextAlignment(.center).lineLimit(3)
-                    .padding(.horizontal,14).padding(.vertical,16).frame(width:376)
+                    .padding(14).frame(width:376)
                     .background(Color.ink,in:RoundedRectangle(cornerRadius:16))
                     .overlay(RoundedRectangle(cornerRadius:16).stroke(Color.amber,lineWidth:2))
-                    .padding(.top,14)
             }
         }
+    }
+    func action(_ title:String,_ icon:String,_ selected:Bool)->some View {
+        let hot=focused && board.area == .links && selected
+        return Label(title,systemImage:icon).font(.system(size:25,weight:.semibold))
+            .frame(width:376,height:68)
+            .background(hot ? Color.white:.white.opacity(0.09),in:RoundedRectangle(cornerRadius:16))
+            .foregroundStyle(hot ? Color.ink:.white)
     }
 }
 
