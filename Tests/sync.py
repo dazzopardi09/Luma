@@ -1,7 +1,7 @@
 """Verify A/V timing from packaged segment PTS, using test patterns and silence."""
 import json,os,pathlib,subprocess,tempfile
 root=pathlib.Path(__file__).resolve().parents[1]
-with tempfile.TemporaryDirectory(dir=root/'Local') as folder:
+with tempfile.TemporaryDirectory(dir=root/'.build/tests') as folder:
     d=pathlib.Path(folder)
     for codec in ['ac3','flac','aac']:
         movie=d/(codec+'.mkv')
@@ -10,7 +10,7 @@ with tempfile.TemporaryDirectory(dir=root/'Local') as folder:
             for shift in (0,-250,250):
                 out=d/f'{codec}-{start}-{shift}'
                 out.mkdir()
-                r=subprocess.run([root/'Local/mux',movie,out,'0',str(start),str(shift)],capture_output=True,timeout=25)
+                r=subprocess.run([root/'.build/tests/mux',movie,out,'0',str(start),str(shift)],capture_output=True,timeout=25)
                 assert r.returncode==0,r.stderr[-250:]
                 files=['init.mp4']+[s for s in (out/'play.m3u8').read_text().splitlines() if s.endswith('.m4s')]
                 clip=out/'test.mp4';clip.write_bytes(b''.join((out/n).read_bytes() for n in files))

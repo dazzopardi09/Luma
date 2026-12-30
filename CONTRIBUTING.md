@@ -14,7 +14,7 @@ Use full Xcode with the tvOS platform. The project uses the selected Xcode or an
 | `bash Tests/run.sh` | Ten Swift suites, including episodes, navigation, watch status, poster repair and sports. |
 | `bash Tests/run.sh --media` | Add the macOS 15+ Apple silicon harness and synthetic caption, seek, audio timing and local HLS tests. Requires ffmpeg and ffprobe on PATH with libx264 support. |
 | `bash Tests/playback.sh` | Check subtitle cues, audio gaps, partial reads and stall recovery with a muted Mac player. Requires Apple silicon, macOS 15+, ffprobe and FFmpeg with libx264 and libx265. Allow a few minutes. |
-| `bash build.sh host` | Build the Mac-only test executable at Local/mux. |
+| `bash build.sh host` | Build the Mac-only test executable at .build/tests/mux. |
 | `python3 -IB Tests/RenewalCheck.py` | Offline renewal, cancellation, profile, signing and device checks with simulated system calls. |
 | `python3 -B Tests/source.py` | Check tracked paths, project settings, the licence, artwork and required files before sharing. |
 

@@ -28,6 +28,7 @@ extension Title {
 }
 enum Service:String,CaseIterable {
     case netflix,stan,prime="amazon-prime-video",binge,max,abc="abc-iview",sbs="sbs-on-demand"
+    case seven="7plus",nine="9now",ten="tenplay",paramount="paramount-plus"
     var label:String {
         switch self {
         case .netflix:return "Netflix"
@@ -37,7 +38,47 @@ enum Service:String,CaseIterable {
         case .max:return "HBO Max"
         case .abc:return "ABC iview"
         case .sbs:return "SBS On Demand"
+        case .seven:return "7plus"
+        case .nine:return "9Now"
+        case .ten:return "10"
+        case .paramount:return "Paramount+"
         }
+    }
+    // Only ask about supported, declared schemes. A handler says nothing
+    // about the viewer’s account or which programmes can open directly.
+    var appURL:URL? {
+        let scheme:String
+        switch self {
+        case .seven:scheme="com.swm.live"
+        case .nine:scheme="ninenow"
+        case .ten:scheme="tenplay"
+        case .paramount:scheme="paramountplus"
+        case .netflix:scheme="nflx"
+        case .stan:scheme="stan"
+        case .prime:scheme="aiv"
+        case .binge:scheme="binge"
+        case .abc:scheme="iview"
+        case .sbs:scheme="sbsondemand"
+        case .max:return nil
+        }
+        return URL(string:scheme+"://")
+    }
+    static func detected(canOpen:(URL)->Bool)->Set<Service> {
+        Set(allCases.filter { $0.appURL.map(canOpen) == true })
+    }
+    static func picker(_ detected:Set<Service>)->[Service] {
+        allCases.filter{detected.contains($0)} + allCases.filter{!detected.contains($0)}
+    }
+    func menuLabel(_ detected:Set<Service>)->String {
+        detected.contains(self) ? label+"   ·   Detected":label
+    }
+    // Suggest the new, free broadcasters once. Never replace an explicit
+    // Plex-only choice, remove saved tabs or assume a paid subscription.
+    static func initialTabs(_ ids:[String]?,detected:Set<Service>)->[String]? {
+        guard ids != [],!detected.isEmpty else{return nil}
+        let base=ids ?? [Service.abc,.sbs].filter{detected.contains($0)}.map(\.rawValue)
+        let added=[Service.seven,.nine,.ten].filter{detected.contains($0) && !base.contains($0.rawValue)}
+        return base + added.map(\.rawValue)
     }
     static func selected(_ ids:[String]?)->[Service] {
         guard let ids else{return []}
@@ -65,7 +106,16 @@ struct Offer {
             return
         }
         // Rebuild from strict provider paths. Drop attribution and never follow affiliate links.
-        guard let c=URLComponents(string:o.s("platformUrl")),c.scheme=="https",c.user==nil,c.password==nil,
+        var link=o.s("platformUrl")
+        // Plex sometimes wraps the public Paramount+ destination. Extract
+        // one URL locally and subject it to the same exact host/path checks.
+        if s == .paramount,let wrapper=URLComponents(string:link),wrapper.scheme=="https",
+           wrapper.host=="paramountplus.qflm.net",wrapper.port==nil,wrapper.user==nil,wrapper.password==nil {
+            let targets=wrapper.queryItems?.filter{$0.name=="u"} ?? []
+            guard targets.count==1,let target=targets.first?.value else{return nil}
+            link=target
+        }
+        guard let c=URLComponents(string:link),c.scheme=="https",c.user==nil,c.password==nil,
               c.port==nil,let host=c.host,c.percentEncodedHost==host else{return nil}
         let path=c.percentEncodedPath.replacingOccurrences(of:"%3A",with:":")
         guard path.count<420,!path.contains(".."),!path.contains("//"),
@@ -83,6 +133,23 @@ struct Offer {
         case .max:guard host=="play.max.com",path.hasPrefix("/movie/") || path.hasPrefix("/show/") else{return nil}
         case .abc:guard host=="iview.abc.net.au",path.hasPrefix("/show/") || path.hasPrefix("/video/") else{return nil}
         case .sbs:guard host=="www.sbs.com.au",path.hasPrefix("/ondemand/") else{return nil}
+        case .seven,.nine,.ten,.paramount:
+            guard path.range(of:"^/[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*/?$",options:.regularExpression) != nil else{return nil}
+            let parts=path.split(separator:"/")
+            let reserved:Set<String>=["account","accounts","login","logout","signin","signout","sign-in","sign-out","signup","register","settings","profile","activate","newpassword","subscribe","redirect","auth","help","support","privacy","terms","password","billing","manage","oauth","user","users","link","delete","reset"]
+            guard !parts.contains(where:{reserved.contains($0.lowercased())}) else{return nil}
+            switch s {
+            case .seven:guard host=="7plus.com.au",parts.count==1 else{return nil}
+            case .nine:
+                guard host=="www.9now.com.au",parts.count==1 ||
+                    (parts.count==3 && parts[1].hasPrefix("season-") && parts[2].hasPrefix("episode-")) else{return nil}
+            case .ten:guard ["10.com.au","10play.com.au"].contains(host),parts.count==1 || parts.count==3 else{return nil}
+            case .paramount:
+                let content=parts.dropFirst(parts.first=="au" ? 1:0)
+                guard host=="www.paramountplus.com",content.count>=2,
+                      content.first=="shows" || content.first=="movies" else{return nil}
+            default:return nil
+            }
         case .prime:return nil
         }
         guard let url=URL(string:"https://"+host+c.percentEncodedPath) else{return nil}

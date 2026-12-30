@@ -62,5 +62,5 @@ with tempfile.TemporaryDirectory() as folder, tempfile.TemporaryDirectory() as o
     fake = Fixture(peer, proof)
     assert remote.pair(fake, cert, lambda _: code) == peer and fake.step == 4
     data = remote.delivery("10.1.1.2", peer, archive, password)
-    subprocess.run(["Local/handoff-tests","--pairing"], input=data, check=True)
+    subprocess.run([".build/tests/handoff-tests","--pairing"], input=data, check=True)
     print("PASS remote pairing messages, fragmented replies, code confirmation and private addresses")

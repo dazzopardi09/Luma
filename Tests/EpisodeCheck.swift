@@ -28,7 +28,7 @@ extension Catalog {
 final class EpisodeServer:URLProtocol {
     static func session()->URLSession {
         let config=URLSessionConfiguration.ephemeral
-        config.protocolClasses=[EpisodeServer.self]
+        config.protocolClasses=[LibraryFixture.self,EpisodeServer.self]
         return URLSession(configuration:config)
     }
     override class func canInit(with request:URLRequest)->Bool{true}
@@ -145,6 +145,7 @@ final class EpisodeServer:URLProtocol {
 
 @main enum EpisodeCheck {
     @MainActor static func main() async throws {
+        try await LibraryActionsCheck.run()
         try listChecks()
         var count=0
         func check(_ pass:Bool,_ name:String){precondition(pass,name);count+=1}
@@ -864,6 +865,8 @@ final class EpisodeServer:URLProtocol {
         slow.pauseWarmup()
         let hide=make("home",24,"hideEpisode")
         hide.quickMenu()
+        hide.panel?.cursor=hide.panel!.items.firstIndex{$0.name=="Remove from Continue Watching"}!
+        hide.select()
         let hideIndex=hide.panel!.items.firstIndex{$0.name=="Hide on this Apple TV"}!
         hide.panel?.cursor=hideIndex;hide.select()
         check(hide.screen.selected?.id=="80" && hide.prefs.stringArray(forKey:hide.scope+"hidden")==["24"],"quick hide episode does not remove neighbour")

@@ -7,6 +7,7 @@ struct WatchChoices {
     let notice:String
     var cursor=0
     var fallback:Offer?
+    var openManually:URL?
     // Keep the first source selected. Insert Trailers immediately below it.
     var trailerIndex:Int {min(1,copies.count+offers.count)}
     var listIndex:Int? {title.online ? trailerIndex+1:nil}
@@ -16,6 +17,7 @@ struct WatchChoices {
         return row>trailerIndex ? row-(title.online ? 2:1):row
     }
     var selection:String {
+        if let fallback,openManually != nil {return "Open "+fallback.service.label+" to search. Back to sources"}
         if let fallback {return "Scan for "+fallback.service.label+". Back to sources"}
         if cursor==listIndex {return "My List"}
         guard let cursor=sourceIndex(cursor) else{return "Trailers"}

@@ -1,14 +1,14 @@
 # Credits and licences
 
-These cover `Luma-Explainer.mp4`, `Luma-Social.mp4`, their posters and the installation guide. Keep this file with them.
+These credits cover the Luma explainer, its poster and the illustrated installation guide. The [setup walkthrough](../VIDEO.md) has separate credits.
 
 ## Music
 
 "Luminance" by Scott Buckley, used under the [Creative Commons Attribution 4.0 licence](https://creativecommons.org/licenses/by/4.0/). The track is on [the composer's website](https://www.scottbuckley.com.au/library/luminance/).
 
-**Changes made:** the track was cut to fit each video, turned down under the voice, faded in and out, and mixed with the voice and button sounds. The composer has not endorsed Luma.
+The track was cut to fit the explainer, turned down under the voice, faded in and out, and mixed with the voice and button sounds. The composer has not endorsed Luma.
 
-Put this whole credit in the post or description wherever either video is shown. The licence asks for the link and the note about changes:
+Keep the following credit with the explainer wherever you share it.
 
 > Music: 'Luminance' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au. Licence: https://creativecommons.org/licenses/by/4.0/. Cut to length and mixed under a voice.
 

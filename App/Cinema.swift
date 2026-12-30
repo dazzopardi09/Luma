@@ -319,6 +319,7 @@ struct Cinema:View {
     private var holdAction:(()->Void)? {
         if model.canEditSidebar {return {model.editSidebar()}}
         if model.canSaveSport {return {model.saveSport()}}
+        if model.canHoldEpisode {return {model.episodeOptions()}}
         if model.posterReady {return {model.quickMenu()}}
         return nil
     }

@@ -5,13 +5,22 @@ import Foundation
 #endif
 
 extension Catalog {
-    func services(){
-        display("Choose services",[Choice("Show selected tabs","checkmark.circle.fill"){self.streaming()}]+Service.allCases.map{s in
-            Choice(s.label,preferred.contains(s) ? "checkmark.square.fill":"square"){
+    static func detectedServices()->Set<Service>{
+        #if canImport(UIKit)
+        return Service.detected { UIApplication.shared.canOpenURL($0) }
+        #else
+        return []
+        #endif
+    }
+    func services(refresh:Bool=true){
+        guard !restricted else{return}
+        if refresh {refreshServices()}
+        display("Choose services",[Choice("Show selected tabs","checkmark.circle.fill"){self.streaming()}]+Service.picker(detectedApps).map{s in
+            Choice(s.menuLabel(detectedApps),preferred.contains(s) ? "checkmark.square.fill":"square"){
                 var rows=self.preferred
                 if rows.contains(s){rows.removeAll{$0==s}}else{rows.append(s)}
                 self.prefs.set(rows.map(\.rawValue),forKey:self.scope+"services.au")
-                self.services()
+                self.services(refresh:false)
             }
         })
     }
@@ -106,7 +115,13 @@ extension Catalog {
         }
     }
     func chooseSource(_ w:WatchChoices,open:@escaping @MainActor (Offer) async throws->Bool = {try await Catalog.launch($0)}) {
-        if w.fallback != nil {watch?.fallback=nil;return}
+        if w.fallback != nil {
+            if let app=w.openManually {
+                watch?.openManually=nil
+                Task { await UIApplication.shared.open(app) }
+            }else{watch?.fallback=nil}
+            return
+        }
         if w.cursor==w.listIndex {toggleList(w.title);return}
         guard let position=w.sourceIndex(w.cursor) else{showTrailers(w.title);return}
         if w.copies.indices.contains(position) {
@@ -123,7 +138,13 @@ extension Catalog {
             try Task.checkCancellation()
             let opened=try await open(offer)
             try Task.checkCancellation()
-            if !opened {self.watch?.fallback=offer}
+            if !opened {
+                self.watch?.fallback=offer
+                if [.seven,.nine,.ten,.paramount].contains(offer.service),
+                   let root=offer.service.appURL,UIApplication.shared.canOpenURL(root) {
+                    self.watch?.openManually=root
+                }
+            }
         }
     }
     static func launch(_ offer:Offer) async throws->Bool {

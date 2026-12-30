@@ -99,15 +99,31 @@ struct FixtureDiscover {
         model.prefs.set(Service.allCases.map(\.rawValue),forKey:key)
         model.loadStreaming(fetch:provider)
         await model.streamTask?.value
-        check(model.folderTabs.count==9 && model.streams.active=="stan","service change preserves stable slug")
+        check(model.folderTabs.count==Service.allCases.count+2 && model.streams.active=="stan","service change preserves stable slug")
         model.move(.right)
         check(model.screen.rails.isEmpty && model.screen.streamNotice.contains("unavailable"),"isolated service failure")
         model.move(.left)
         check(model.screen.catalog.count==second.count && model.screen.streamNotice.isEmpty,"working tab stays available")
         model.move(.right);model.select();await model.streamTask?.value
         check(model.screen.selected?.id==items[21].id && model.screen.streamNotice.isEmpty,"retry failed tab")
-        for _ in 0..<12 {model.move(.right)}
-        check(model.folderCursor==9 && model.streams.active=="watchlist","overflow tabs reach action and clamp")
+        for _ in 0..<(Service.allCases.count+4) {model.move(.right)}
+        check(model.folderCursor==model.folderTabs.count && model.streams.active=="watchlist","overflow tabs reach action and clamp")
+        model.select();model.move(.down);model.select()
+        for s in [Service.seven,.nine,.ten,.paramount] {
+            guard let at=model.panel?.items.firstIndex(where:{$0.name==s.label}) else {preconditionFailure("manual channel missing")}
+            while model.panel!.cursor<at {model.move(.down)}
+            model.select()
+            check(model.panel?.cursor==at && !model.preferred.contains(s),"switch off persists on "+s.label)
+            model.select()
+            check(model.panel?.cursor==at && model.preferred.contains(s),"switch on persists on "+s.label)
+        }
+        model.back();await model.streamTask?.value
+        check(model.folderTabs.suffix(5).map(\.label)==["7plus","9Now","10","Paramount+","Watchlist"],"expanded service tabs")
+        for _ in 0..<4 {model.move(.left)}
+        check(model.streams.active=="7plus" && !model.screen.catalog.isEmpty,"reach 7plus by remote")
+        for id in ["9now","tenplay","paramount-plus"] {
+            model.move(.right);check(model.streams.active==id && !model.screen.catalog.isEmpty,"service tab "+id)
+        }
         model.prefs.set([String](),forKey:key)
         model.loadStreaming{_ in []};await model.streamTask?.value
         check(model.folderTabs.map(\.label)==["Watchlist"] && model.folderCursor==0 && model.screen.rails.isEmpty,"zero services and empty Watchlist")
@@ -153,6 +169,8 @@ struct FixtureDiscover {
         board.remember(second[2].id)
         board.accept(first,for:.netflix,keepOrder:true)
         check(board.page().column==2 && board.page().selected?.id==second[2].id,"late reply cannot reorder focused grid")
+        restricted.services()
+        check(restricted.panel==nil && restricted.detectedApps.isEmpty,"no restricted service panel")
         restricted.loadStreaming(fetch:provider)
         check(restricted.streamTask==nil && !restricted.isStreaming && !restricted.entries.contains{$0.id=="streaming"},"restricted access remains disabled")
         model.pauseWarmup()

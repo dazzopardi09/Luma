@@ -85,6 +85,11 @@ import SwiftUI
         if isStreaming {return screen.query.isEmpty ? streams.index:0}
         return folderTabs.firstIndex{$0.key==screen.key} ?? 0
     }
+    private(set) var detectedApps=Set<Service>()
+    func refreshServices(){
+        guard !restricted else{return}
+        detectedApps=Self.detectedServices()
+    }
     var preferred:[Service] {Service.selected(prefs.stringArray(forKey:scope+"services.au"))}
     @Published var play:Screening? {
         didSet { if play != nil { navigationSound.stop() } }
@@ -138,6 +143,14 @@ import SwiftUI
         personal=PersonalList(prefs.data(forKey:scope+"list.v1"))
         if sharesList,let data=prefs.data(forKey:listKey),let journal=try? JSONDecoder().decode(ListJournal.self,from:data){listJournal=journal}
         hidden=Set(prefs.stringArray(forKey:scope+"hidden") ?? [])
+        if !restricted && !prefs.bool(forKey:scope+"checkedFreeTV70") {
+            refreshServices()
+            let key=scope+"services.au"
+            if let tabs=Service.initialTabs(prefs.stringArray(forKey:key),detected:detectedApps) {
+                prefs.set(tabs,forKey:key)
+            }
+            prefs.set(true,forKey:scope+"checkedFreeTV70")
+        }
     }
     var ordered:[Section]{
         pins.compactMap{p in sections.first{$0.id==p}}+sections.filter{!pins.contains($0.id)}
@@ -210,7 +223,7 @@ import SwiftUI
         cancel(startingNext:true);let token=serial;error=nil;pending=message
         work=Task {
             do{try await body()}
-            catch {if serial==token && !Task.isCancelled { self.error=(error as? RepairIssue)?.errorDescription ?? (error as? WatchUpdateError)?.errorDescription ?? (error as? PlexProblem)?.localizedDescription ?? PlexProblem.unavailable.localizedDescription }}
+            catch {if serial==token && !Task.isCancelled { self.error=(error as? LibraryActionError)?.errorDescription ?? (error as? RepairIssue)?.errorDescription ?? (error as? WatchUpdateError)?.errorDescription ?? (error as? PlexProblem)?.localizedDescription ?? PlexProblem.unavailable.localizedDescription }}
             if serial==token {
                 pending=nil;work=nil
                 if refreshQueued {refreshPosition()}else if posterReady {prefetch()}
@@ -784,6 +797,10 @@ import SwiftUI
                 list.append(Choice("Add to collection","square.stack"){self.pickGroup(d.title)})
                 list+=relatedChoice(d.title)
                 list+=repairActions(d.title)
+                if let e=d.focusedEpisode {
+                    list+=continueActions(e)
+                    list+=diskActions(e)
+                }
                 display("More",secondaryChoices(d)+list)
             }else{more(d)}
         }
@@ -807,12 +824,11 @@ import SwiftUI
         if !d.title.chapters.isEmpty {options.append(Choice("Chapters","list.number"){
             self.display("Chapters",self.safe(d.title).chapters.map{c in Choice(c.title+"   "+DisplayTime.format(c.seconds)){self.start(d,offset:c.seconds)}})
         })}
-        if isHome && screen.selected?.id==d.title.id && screen.rails.indices.contains(screen.row) && screen.rails[screen.row].name=="Continue Watching" {
-            options.append(Choice("Hide on this Apple TV","eye.slash"){self.hideContinue(d.title)})
-        }
+        options+=continueActions(d.title)
         options.append(Choice("Add to collection","square.stack"){self.pickGroup(d.title)})
         options+=relatedChoice(d.title)
         options+=repairActions(d.title)
+        options+=diskActions(d.title)
         display("More",options)
     }
     func tracks(_ d:SceneDetail,_ kind:Int) {
@@ -1201,7 +1217,7 @@ import SwiftUI
             return
         }
         if let w=watch {
-            if w.fallback != nil {watch?.fallback=nil}else{watch=nil}
+            if w.fallback != nil {watch?.fallback=nil;watch?.openManually=nil}else{watch=nil}
             return
         }
         if panel != nil {
@@ -1576,11 +1592,10 @@ extension Catalog {
     }
     var posterReady:Bool {!usingLetters && repair==nil && !editingMatch && side==nil && !toolbar && screen.selected != nil && detail==nil && play==nil && panel==nil && watch==nil && trailers==nil && trailerPlayer==nil && !keyboard && !naming && !switching && pending==nil && error==nil}
     private func hideContinue(_ t:Title){
-        guard isHome,screen.rails.indices.contains(screen.row),screen.rails[screen.row].name=="Continue Watching" else{return}
+        let current=isHome ? screen.rails.first{$0.name=="Continue Watching"}?.titles:nil
         hidden.insert(t.id);prefs.set(Array(hidden),forKey:scope+"hidden")
-        let remaining=screen.rails[screen.row].titles.filter{$0.id != t.id}
-        updateContinue(latest.isEmpty ? remaining:latest)
-        detail=nil;toolbar=screen.rails.isEmpty;remember()
+        updateContinue(latest.isEmpty ? current ?? []:latest)
+        remember()
         showFeedback("Hidden on this Apple TV · Restore in Settings")
     }
     func quickMenu(){
@@ -1591,9 +1606,7 @@ extension Catalog {
             if t.offset>0 {list.append(Choice("Start Over","arrow.counterclockwise"){self.loadOptions(t,restart:true)})}
             list.append(Choice("Playback Options","slider.horizontal.3"){self.loadOptions(t)})
         }
-        if isHome,screen.rails.indices.contains(screen.row),screen.rails[screen.row].name=="Continue Watching" {
-            list.append(Choice("Hide on this Apple TV","eye.slash"){self.hideContinue(t)})
-        }
+        list+=continueActions(t)
         list.append(Choice(personal.contains(t) ? "Remove from My List":"Add to My List","bookmark"){self.toggleList(t)})
         if !restricted && (t.type=="show" || t.type=="movie") {list.append(Choice("Trailers","film"){self.showTrailers(t)})}
         if !t.online {
@@ -1622,6 +1635,7 @@ extension Catalog {
             if state==nil {list.append(Choice("Watching on streaming","play.circle"){self.streamFeedback(t,finished:false)})}
             else {list.append(Choice("Clear streaming status","xmark.circle"){var p=self.pickPrefs;p.streaming[t.guid]=nil;self.savePicks(p);self.objectWillChange.send()})}
         }
+        list+=diskActions(t)
         display(safe(t).display,list)
     }
 }
@@ -1990,7 +2004,7 @@ extension Catalog {
         guard !restricted else{return}
         let audio=prefs.string(forKey:scope+"equipment") ?? "TV speakers"
         display("Set up Luma",[
-            Choice("Services and sound","chevron.right"){self.setupServices(self.preferred,audio)},
+            Choice("Services and sound","chevron.right"){self.refreshServices();self.setupServices(self.preferred,audio)},
             Choice("Sports & IPTV","sportscourt"){self.setupSports(SportsSettings.read(self.api.server))},
             Choice("Shield & receiver","tv.and.hifispeaker.fill"){self.settingUpRoom=true},
             Choice("Trakt  ·  Optional","clock.arrow.circlepath"){self.traktMenu()},
@@ -2000,8 +2014,8 @@ extension Catalog {
         panel?.note="Plex connected to \(api.server.name)  ·  \(sections.count) libraries. Your saved sign-in stays on this Apple TV."
     }
     private func setupServices(_ selected:[Service],_ audio:String){
-        var items=Service.allCases.map{service in
-            Choice(service.label,selected.contains(service) ? "checkmark.square.fill":"square"){
+        var items=Service.picker(detectedApps).map{service in
+            Choice(service.menuLabel(detectedApps),selected.contains(service) ? "checkmark.square.fill":"square"){
                 let next=selected.contains(service) ? selected.filter{$0 != service}:selected+[service]
                 self.setupServices(next,audio)
             }
@@ -2009,7 +2023,7 @@ extension Catalog {
         items.append(Choice("Next","chevron.right"){self.setupAudio(selected,audio)})
         items.append(Choice("Plex only","film"){self.setupAudio([],audio)})
         display("Streaming services",items)
-        panel?.note="Choose tabs to show. Sign in inside each provider’s app. Configure sports separately in Sports & IPTV."
+        panel?.note="Choose tabs to show. Sign in inside each app. You can select apps Luma didn’t detect. Set up sport in Sports & IPTV."
     }
     private func setupAudio(_ services:[Service],_ audio:String) {
         let types=["TV speakers","Soundbar","AV receiver"]
@@ -2407,5 +2421,142 @@ private extension PlexAPI {
         try Task.checkCancellation()
         if let result {return result}
         return try await children(id)
+    }
+}
+
+extension Catalog {
+    // A series page can display many episodes. Capture the specific tile
+    // when the viewer opens its menu, not whatever is focused on confirmation.
+    var canHoldEpisode:Bool {
+        guard let d=detail,d.title.type=="show",d.line==2,d.focusedEpisode != nil else{return false}
+        return !loadingEpisodes && !savingWatch && !savingRepair && panel==nil && pending==nil &&
+            play==nil && error==nil && synopsis==nil && watch==nil && trailers==nil && repair==nil && side==nil
+    }
+    func episodeOptions(){
+        guard canHoldEpisode,let d=detail,let t=d.focusedEpisode else{return}
+        var items=[Choice(t.offset>0 ? "Resume":"Play","play.fill"){self.startEpisode(d)},
+                   Choice("Playback Options","slider.horizontal.3"){self.startEpisode(d,choose:true)},
+                   Choice(t.watched ? "Mark unwatched":"Mark watched","checkmark.circle"){
+                       self.confirmWatch(WatchUpdate(target:t,watched:!t.watched))
+                   },
+                   Choice(personal.contains(t) ? "Remove from My List":"Add to My List","bookmark"){self.toggleList(t)}]
+        items+=continueActions(t)
+        items+=diskActions(t)
+        display(t.badge+"  ·  "+safe(t).name,items)
+    }
+    private func continueActions(_ t:Title)->[Choice] {
+        guard t.playable,!t.online else{return []}
+        let rail=isHome ? screen.rails.first{$0.name=="Continue Watching"}:nil
+        guard let target=(rail?.titles ?? latest).first(where:{$0.id==t.id && $0.guid==t.guid}),
+              !hidden.contains(t.id) else{return []}
+        return [Choice("Remove from Continue Watching","minus.circle"){
+            if self.restricted {self.hideContinue(target);return}
+            self.display("Remove from Continue Watching?",[
+                Choice("Remove for my Plex account","minus.circle"){self.dismissContinue(target)},
+                Choice("Hide on this Apple TV","eye.slash"){self.hideContinue(target)},
+                Choice("Cancel","xmark"){}
+            ])
+            self.panel?.note=self.itemLabel(target)+"\nThis leaves the file and watched status alone."
+        }]
+    }
+    private func itemLabel(_ t:Title)->String {
+        let title=safe(t)
+        let parts=title.type=="episode" ? [title.series,title.badge,title.name]:[title.name,title.year]
+        return parts.filter{!$0.isEmpty}.joined(separator:"  ·  ")
+    }
+    private func dismissContinue(_ t:Title) {
+        guard !savingWatch,!restricted else{return}
+        pauseWarmup();savingWatch=true
+        run("Removing from Continue Watching"){
+            defer {self.savingWatch=false}
+            let rows=try await self.api.removeFromContinueWatching(t)
+            self.updateContinue(rows);self.remember()
+            self.showFeedback("Removed from Continue Watching")
+        }
+    }
+    private func diskActions(_ t:Title)->[Choice] {
+        guard !restricted,DiskSelection.eligible(t) else{return []}
+        let name=t.type=="episode" ? "Delete episode from disk…":"Delete movie from disk…"
+        return [Choice(name,"trash"){
+            guard self.play==nil,!self.restricted,!self.savingWatch else{return}
+            self.run("Checking this file in Plex"){
+                let selection=try await self.api.diskSelection(t)
+                try Task.checkCancellation()
+                if selection.versions.count==1 {
+                    self.confirmFile(selection.versions[0],selection)
+                }else{
+                    let choices=selection.versions.enumerated().map{n,file in
+                        Choice(String(n+1)+"  ·  "+file.label,"film"){self.confirmFile(file,selection)}
+                    }
+                    self.display("Which version?",[Choice("Cancel","xmark"){}]+choices)
+                    self.panel?.note="Choose one file to review. Other versions will stay in Plex."
+                }
+            }
+        }]
+    }
+    private func confirmFile(_ file:DiskVersion,_ selection:DiskSelection) {
+        let t=selection.title
+        guard !restricted,selection.scope==api.server.scope,t.playable,
+              let index=selection.versions.firstIndex(of:file) else{return}
+        let message=t.type=="episode" ? "Delete this episode from disk?":"Delete this movie from disk?"
+        display(message,[
+            Choice("Cancel","xmark"){},
+            Choice("Delete this file permanently","trash.fill"){
+                guard self.play==nil,!self.restricted,!self.savingWatch else{return}
+                self.pauseWarmup();self.savingWatch=true
+                self.run("Deleting one file through Plex"){
+                    defer {self.savingWatch=false}
+                    let replacement=try await self.api.deleteVersion(file,from:selection)
+                    self.applyDiskChange(t,file:file,replacement:replacement)
+                    self.showFeedback(replacement==nil ? "File deleted in Plex":"Version deleted · Other versions kept")
+                }
+            }
+        ])
+        let version=selection.versions.count>1 ? "Version "+String(index+1)+" of "+String(selection.versions.count)+"  ·  ":""
+        panel?.note=[itemLabel(t),version+file.summary,file.name,"This removes the file from your Plex server for everyone. Luma can’t undo it."].joined(separator:"\n")
+    }
+    private func applyDiskChange(_ t:Title,file:DiskVersion,replacement:Title?) {
+        func update(_ item:Title)->Title? {
+            if item.id==t.id && item.guid==t.guid {return replacement}
+            // Only deleting the final version removes a counted episode.
+            if replacement==nil,t.type=="episode",item.info.total>0,
+               (item.type=="show" && item.id==t.seriesID || item.type=="season" && item.id==t.parent) {
+                var parent=item
+                parent.info.total-=1
+                parent.info.completed=min(parent.info.total,max(0,item.info.completed-(t.watched ? 1:0)))
+                parent.watched=parent.info.total>0 && parent.info.completed==parent.info.total
+                return parent
+            }
+            return item
+        }
+        func patch(_ board:inout Browse) {
+            if board.isGrid {
+                board.grid(board.catalog.compactMap(update),restore:board.selected?.id)
+            }else{
+                board.set(board.rails.map{Rail($0.name,$0.titles.compactMap(update))})
+            }
+        }
+        stopSeason();pauseWarmup();watchRevision &+= 1
+        for batch in batches.values {batch.task?.cancel()}
+        batches.removeAll()
+        pickWork?.cancel();pickResult=PickResult();stalePicks=["movie","show"]
+        for key in Array(library.keys){library[key]=library[key]?.compactMap(update)}
+        for key in Array(saved.keys){if var page=saved[key]{patch(&page);saved[key]=page}}
+        for i in houseRows.indices {houseRows[i].titles=houseRows[i].titles.compactMap(update)}
+        latest=latest.compactMap(update);listed=listed.compactMap(update)
+        if prefs.string(forKey:scope+"part."+t.id)==file.part {prefs.removeObject(forKey:scope+"part."+t.id)}
+        if previousEpisode?.title.id==t.id {previousEpisode=nil}
+        pickParents.removeAll()
+        if var d=detail,d.title.type=="show",d.title.id==t.seriesID {
+            d.title=update(d.title) ?? d.title
+            d.seasons=d.seasons.compactMap(update)
+            d.episodes=d.episodes.compactMap(update)
+            d.episode=min(d.episode,max(0,d.episodes.count-1));d.episodeAction=0
+            d.line=d.episodes.isEmpty ? 1:2
+            detail=d
+        }else if detail?.title.id==t.id {detail=nil}
+        patch(&screen)
+        if screen.rails.isEmpty {toolbar=true}
+        remember();refreshQueued=true
     }
 }

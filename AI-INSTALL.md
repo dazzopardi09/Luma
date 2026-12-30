@@ -2,10 +2,10 @@
 
 Use a **Mac** and a coding assistant that can work with local files and run commands, such as Codex or Claude Code. A chat window on a phone alone can't install a tvOS app.
 
-Accept the private GitHub invitation, turn on your Apple TV and connect it to the same home network as the Mac. Keep the remote nearby. Open the assistant on your Mac, copy the whole block below and paste it as one message.
+Turn on your Apple TV and connect it to the same home network as the Mac. Keep the remote nearby. Open the assistant on your Mac, copy the whole block below and paste it as one message.
 
 ```text
-Help me install Luma on my own Apple TV from the private repository
+Help me install Luma on my own Apple TV from the public repository
 https://github.com/dazzopardi09/Luma. Use plain language. Do the work you can
 on this Mac and stop at each step where I need to approve something myself.
 
@@ -13,10 +13,10 @@ on this Mac and stop at each step where I need to approve something myself.
    and free disk space. Respect my storage preferences. Show me where the
    project will go. If Xcode or a component is missing, guide me through
    installing it from Apple. Don't buy anything or join a paid programme.
-2. Read README.md and INSTALL.md. If I'm already in the right project, reuse
-   it. Otherwise use my authorised GitHub access to clone the exact repository
-   into a new folder. If GitHub denies access, help me check my invitation and
-   account. Don't replace a folder or change existing Git credentials.
+2. Reuse an existing checkout only if it is the right project. Otherwise
+   clone https://github.com/dazzopardi09/Luma.git into a new folder over
+   HTTPS. Don't replace existing files or change Git credentials.
+   Read README.md and INSTALL.md in that checkout before continuing.
 3. Check the source and build scripts before running them. The project uses
    fetch.py and Scripts/deps.sh to verify and build five dependencies.
    Run bash build.sh tv for an unsigned preflight. Diagnose failures and show
@@ -59,7 +59,7 @@ on this Mac and stop at each step where I need to approve something myself.
 
 Keep the work local. Don't push anything, publish a build, change my server,
 share logs or use somebody else's signing certificate. If this is not a Mac,
-stop and explain the TestFlight invitation option in INSTALL.md.
+stop and explain the Mac requirement in INSTALL.md.
 ```
 
-**What you'll do yourself** is sign in to GitHub and Apple, enter the pairing code on the Mac, then approve Plex on your phone. Your assistant may need you to click **Run**. Keep a note of the project folder and Apple team you used. [The manual guide](INSTALL.md) works if the assistant gets stuck.
+**What you'll do yourself** is sign in to Apple, enter the pairing code on the Mac, then approve Plex on your phone. Your assistant may need you to click **Run**. Keep a note of the project folder and Apple team you used. [The manual guide](INSTALL.md) works if the assistant gets stuck.

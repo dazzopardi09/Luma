@@ -78,6 +78,36 @@ import Foundation
             var t=s;t["platform"]=provider;t["platformUrl"]=url;t["offerType"]="free"
             check(Offer(t)?.web.absoluteString==url,"exact service link")
         }
+        check(Service.selected(Service.initialTabs(nil,detected:[])).isEmpty,"no detections on first use")
+        check(Service.selected(Service.initialTabs(nil,detected:[.netflix,.stan,.paramount])).isEmpty,"paid-only installation requires opt-in")
+        check(Service.selected(["netflix","stan"]) == [.netflix,.stan],"keep existing opt-ins")
+        let known=Service.detected{["tenplay","com.swm.live","ninenow","stan","paramountplus"].contains($0.scheme)}
+        check(known==[.seven,.nine,.ten,.stan,.paramount],"local handlers")
+        check(Service.initialTabs(nil,detected:known)==["7plus","9now","tenplay"],"no paid assumptions")
+        check(Service.initialTabs(["stan","abc-iview","tenplay"],detected:known)==["stan","abc-iview","tenplay","7plus","9now"],"extend without removing or duplicating")
+        check(Service.initialTabs([],detected:known)==nil && Service.initialTabs(["stan"],detected:[])==nil,"Plex only and missing apps")
+        check(Service.picker(known).prefix(known.count).allSatisfy{known.contains($0)} && Set(Service.picker(known))==Set(Service.allCases),"manual options retained")
+        check(Service.nine.menuLabel(known).contains("Detected") && Service.max.menuLabel(known)=="HBO Max","only detected items marked")
+        func channel(_ id:String,_ link:String)->Offer? {
+            var t=s;t["platform"]=id;t["platformUrl"]=link;t["offerType"]=id=="paramount-plus" ? "subscription":"free"
+            return Offer(t)
+        }
+        for (id,link,service) in [("7plus","https://7plus.com.au/the-shows",Service.seven),
+                                  ("9now","https://www.9now.com.au/demo",.nine),
+                                  ("9now","https://www.9now.com.au/demo/season-1/episode-1",.nine),
+                                  ("tenplay","https://10.com.au/movie/season-2/episode-1",.ten),
+                                  ("tenplay","https://10play.com.au/sample",.ten),
+                                  ("paramount-plus","https://www.paramountplus.com/au/shows/test/",.paramount)] {
+            let result=channel(id,link+"?code=remove#fragment")
+            check(result?.service==service && result?.web.absoluteString==link && result?.free==(service != .paramount),"AU title and tracking stripped")
+            for bad in ["https://evil.test/x","https://www.9now.com.au.evil.test/x",link+"/../reset",link+"/%2e%2e/login",link+"/account",link+"@bad",link+"/%2Fxx",link.replacingOccurrences(of:"https:",with:"http:")] {
+                check(channel(id,bad)==nil,"blocked malformed/foreign destination")
+            }
+        }
+        let wrap="https://paramountplus.qflm.net/id?u="
+        check(channel("paramount-plus",wrap+"https%3A%2F%2Fwww.paramountplus.com%2Fau%2Fmovies%2Fexample%2F")?.web.absoluteString=="https://www.paramountplus.com/au/movies/example/","unwrap AU destination")
+        check(channel("paramount-plus",wrap+"https://evil.org/shows/demo/")==nil && channel("paramount-plus",wrap+"https://www.paramountplus.com/shows/title/&u=other")==nil,"reject redirection")
+        check(channel("9now","https://7plus.com.au/demo")==nil && channel("tenplay","https://10.com.au/login")==nil,"provider mismatch and account path")
         var prime=s;prime["platform"]="amazon-prime-video"
         check(Offer(prime)==nil,"no arbitrary affiliate target")
         prime["platformInfo"]=["tvOS":["url":"aiv://play?gti=amzn1.dv.gti.12345678-abcd-1234-abcd-123456789012"]]

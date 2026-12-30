@@ -1,7 +1,7 @@
 """macOS offline mux tests. Supply local read-only media paths via MOVIE and STICK."""
 import array, json, math, os, pathlib, subprocess as sp, tempfile, re, sys, hashlib
 root=pathlib.Path(__file__).resolve().parents[1]
-local=root/'Local'
+local=root/'.build/tests'
 def check(what,start,mode,idx):
  with tempfile.TemporaryDirectory(prefix="check-",dir=local) as f:
   folder=pathlib.Path(f)

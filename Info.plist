@@ -30,6 +30,14 @@
 		<string>nflx</string>
 		<string>aiv</string>
 		<string>youtube</string>
+		<string>stan</string>
+		<string>binge</string>
+		<string>iview</string>
+		<string>sbsondemand</string>
+		<string>com.swm.live</string>
+		<string>ninenow</string>
+		<string>tenplay</string>
+		<string>paramountplus</string>
 	</array>
 	<key>LumaTraktClientID</key>
 	<string>$(LUMA_TRAKT_CLIENT_ID)</string>

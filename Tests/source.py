@@ -32,7 +32,9 @@ for entry in filter(None, entries):
         require(mode == "100755", "renewal command must be executable")
     names.add(path)
 
-required = {".gitignore", "README.md", "AI-INSTALL.md", "INSTALL.md", "CONTRIBUTING.md",
+required = {".github/ISSUE_TEMPLATE/bug_report.md", ".github/ISSUE_TEMPLATE/feature_request.md",
+            "App/LibraryActions.swift", "Tests/LibraryActionsCheck.swift",
+            ".gitignore", "README.md", "AI-INSTALL.md", "INSTALL.md", "CONTRIBUTING.md",
             "THIRD_PARTY.md", "LICENSE.md", "Info.plist", "build.sh", "fetch.py",
             "Renew Luma.command", "Scripts/renew_luma.py", "Tests/RenewalCheck.py",
             "docs/Luma-Setup.mp4", "docs/Luma-Setup.jpg", "docs/Luma-Setup.srt", "docs/VIDEO.md",
@@ -42,8 +44,9 @@ required = {".gitignore", "README.md", "AI-INSTALL.md", "INSTALL.md", "CONTRIBUT
 require(required <= names, "missing files " + str(required - names))
 allowed = re.compile(r"(?:App/(?!Review\.swift)[^/]+\.swift|Core/[^/]+\.[hm]|Tests/(?!renew\.py)[^/]+\.(?:m|py|swift|sh)|(?:Branding|Scripts)/[^/]+\.sh)")
 pinned = {
-    "docs/Luma-Setup.mp4": "93b4153b1e7d0a1069f7c1b47b2e55a76eb820dd8a85439b59e7f2214c0258e6",
-    "docs/Luma-Setup.jpg": "c5b43ee538f4bf72971819705ee8857d31d3b771215c43ae57bb1c6a6042fbd1",
+    "docs/Luma-Setup.srt": "ce88f7ce7eba1800d57a7f8139db6ce9636701450910a35b099c41ee1eb4f321",
+    "docs/Luma-Setup.mp4": "6c773f681695d8dbf1295540466746269fb38c4fcc9a0a3fc812c6a8cb5987e6",
+    "docs/Luma-Setup.jpg": "3eed18a97f7ed65e5d02be58c38bde2f477cd4cf4d3b503cd03823f12bafbb56",
     "Branding/Assets.car": "2affead61c3637d1c112ce2aada0cdf1d1910c4b934cf194607628966c6832e0",
     "LICENSE.md": "c0ea4a896d2c8c394b29f9427589996db826cd501c512279ff0ed3ef48fabbe5",
 }

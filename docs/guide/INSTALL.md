@@ -5,11 +5,11 @@ Luma is an independent Apple TV app for the Plex Media Server you already have. 
 ![Luma's Home screen, with Continue Watching above Recently Added](images/01-home.jpg)
 
 > [!NOTE]
-> **Luma is in private testing.** You need an invitation to its GitHub project, a Mac and Apple's free Xcode app. It isn't in the App Store, and there's no TestFlight version yet. If Luma is already on your Apple TV, go to the [quick start](#quick-start-luma-is-already-installed).
+> **Public beta.** You need a Mac and Apple’s free Xcode app to install Luma. There’s no App Store or TestFlight version. Already installed? Go to the [quick start](#quick-start-luma-is-already-installed).
 
-**About the pictures.** Every Luma screen here is a recreation with a made-up library, account and server. Your screens will show your own titles. The mint numbers show you where to look.
+**About the pictures.** The illustrations use a fictional library, account and server. Your titles and the order of detected apps will differ. Mint numbers show you where to look.
 
-**Checked on 29 December 2026** against Luma 1.0 (build 67) and the current Apple, Plex, Dispatcharr and Trakt documentation. Menus in those products can move.
+**Checked on 30 December 2026** against Luma 1.0 (build 71). Menus in other apps can change.
 
 ## Contents
 
@@ -78,12 +78,12 @@ The project's own code is shared under the [PolyForm Noncommercial License 1.0.0
 
 | Area | What you get |
 |---|---|
-| Home | Continue Watching first, then Recently Added |
+| Home | Six portrait posters per row. Pause on a poster for a summary. Move down to the next shelf |
 | Movies and TV Shows | Six posters across, summaries when you pause on a poster, an A to Z index, sorting and filters |
 | Series | A picture for every episode. Select one and it plays |
 | Playback | Scrubbing, audio and subtitle choices, chapters and skip buttons where Plex supplies them |
 | Yours | My List, suggestions from your own library, a sidebar you can rearrange |
-| Streaming | Netflix, Stan, Prime Video, BINGE, HBO Max, ABC iview and SBS On Demand on one page. You choose which ones show. Australian listings only, and titles open in each service's own app |
+| Streaming | Netflix, Stan, Prime Video, BINGE, HBO Max, ABC iview, SBS On Demand, 7plus, 9Now, 10 and Paramount+. Australian listings open in each provider’s own app |
 | Search | The search on the Streaming page covers your own libraries and streaming together |
 | Where to watch | Each streaming title lists offers from the services you selected, free or with a subscription. Some titles have no listing |
 | Shared folders | Play video files from a shared folder on your network, without Plex |
@@ -120,7 +120,7 @@ The project's own code is shared under the [PolyForm Noncommercial License 1.0.0
 
 | | |
 |---|---|
-| Invitation | Access to the private GitHub project, and a free GitHub account to accept it with |
+| Source code | [Luma on GitHub](https://github.com/dazzopardi09/Luma). Anyone can clone the public project |
 | Mac | One that can run a version of Xcode that suits your Apple TV. The project was checked on a Mac with Apple silicon |
 | Xcode | Luma was checked with **Xcode 26.1.1**, which needs macOS Sequoia 15.6 or later. If your TV runs a newer tvOS, use a newer Xcode that supports it. Check [Apple's table](https://developer.apple.com/support/xcode/) |
 | Apple Account | A free one works, but its *profile* expires seven days after Apple issues it, so you'll need to renew Luma. See [chapter 7](#7-choosing-your-team-for-signing) |
@@ -144,16 +144,16 @@ GitHub is the website that holds the project. Making a copy on your Mac is calle
 
 ![1 is the Code button. 2 copies the address. 3 starts the clone in Xcode. 4 makes the copy](images/26-clone-in-xcode.jpg)
 
-1. Open your invitation from GitHub, sign in with the account that was invited, and accept it.
-2. Open [github.com/dazzopardi09/Luma](https://github.com/dazzopardi09/Luma). The page shows a 404 error to anyone who hasn't been invited.
-3. Select **Code**, then **HTTPS**, and press the copy button beside the address.
-4. In Xcode, choose **Clone Git Repository** on the welcome screen, or **Integrate → Clone** in the menu bar. Paste the address.
-5. If asked, sign in with the same GitHub account. It's separate from your Apple Account.
-6. Choose an empty place you'll keep, then select **Clone**.
+1. Open [github.com/dazzopardi09/Luma](https://github.com/dazzopardi09/Luma) on your Mac.
+2. Choose **Code → HTTPS**. Copy the address with the button beside it.
+3. In Xcode choose **Clone Git Repository** on the welcome screen, or **Integrate → Clone** in the menu bar.
+4. Paste `https://github.com/dazzopardi09/Luma.git` and choose **Next**.
+5. Choose an empty folder you can keep. You’ll use this copy for updates.
+6. Select **Clone**. You can copy the public project without signing in to GitHub.
 
 The project should open by itself. If it doesn't, find the new folder in Finder and double-click **Luma.xcodeproj**. You're in the right place when a blue **Luma** icon is at the top of Xcode's left sidebar.
 
-**If Xcode won't sign in to GitHub,** use the free [GitHub Desktop](https://desktop.github.com/) app. Sign in, choose **File → Clone Repository**, pick Luma, then open **Luma.xcodeproj** from the folder it makes.
+**If Xcode can’t clone it,** open [GitHub Desktop](https://desktop.github.com/), choose **File → Clone Repository → URL** and paste the same address. Open **Luma.xcodeproj** from the new folder.
 
 > [!TIP]
 > Only build a copy you trust. Get it from the address above, not from a ZIP or a link that somebody sends you.
@@ -252,7 +252,7 @@ The TV moves on by itself. For a fresh code while one is showing, select **New c
 
 ![The Set up Luma menu, with Services and sound highlighted](images/10-services-and-sound.jpg)
 
-3. Tick the streaming services you use. Nothing is ticked the first time, so tick each one you want. This guide's example has **Netflix**, **Stan** and **SBS On Demand** ticked. The first two are just above the part of the list shown. Sports apps have their own menu, in [chapter 13](#13-sports-apps-and-plex-live-tv). Move down to **Next**. If you only want your own library, choose **Plex only**.
+3. Review the ticks. Luma can recognise some installed apps and preselect free services. **Detected** says nothing about a subscription. Choose the services you want and select **Next**, or choose **Plex only**. You can tick apps Luma missed. Set up sport separately in [chapter 13](#13-sports-apps-and-plex-live-tv).
 
 ![The Streaming services list, with Next highlighted](images/11-streaming-services.jpg)
 
@@ -280,7 +280,7 @@ Ticking a service adds a tab under Streaming. The listings are for Australia. Yo
 
 ![Where to watch, listing Stan with a subscription and SBS On Demand for free](images/24-where-to-watch.jpg)
 
-If the Apple TV can't open the app, Luma shows a QR code. Scan it with your phone, or press Back to choose something else.
+If the direct link fails, you may see a QR code or an option to open the app and search there. Press Back to choose something else.
 
 ## 12. Languages and subtitles
 
@@ -320,7 +320,7 @@ This is the most advanced part of the guide. Skip it if you don't already have a
 
 ![Your channels feed Dispatcharr, which feeds Plex, which feeds Luma. Luma also talks straight to Dispatcharr](images/16-live-tv-chain.jpg)
 
-Build 67 works with one kind of tuner: [Dispatcharr](https://github.com/Dispatcharr/Dispatcharr), separate software that makes your channels look like an HDHomeRun TV tuner. Use only sources you have the right to watch. **Check all of these first:**
+Build 71 works with one kind of tuner: [Dispatcharr](https://github.com/Dispatcharr/Dispatcharr), separate software that makes your channels look like an HDHomeRun TV tuner. Use only sources you have the right to watch. **Check all of these first:**
 
 - The tuner is added to Plex under **Live TV & DVR**, and it's switched on.
 - Plex uses an *XMLTV* guide for it, which is a guide file that Dispatcharr can supply. Plex's own built-in guide won't work here.
@@ -509,7 +509,7 @@ A Trakt app that's still in development only works for its owner and up to 16 pe
 |---|---|
 | Press Play/Pause on a tile | Start or resume straight away |
 | Press the centre button | Open details, or play the highlighted episode |
-| Hold the centre button on a title | Open quick options, such as My List |
+| Hold the centre button on a title or episode | Open options for that item |
 | Move Left from the first column | Open the sidebar |
 | Hold the centre button in the sidebar | Rearrange the sidebar |
 | Move Right past the last poster in a row | Jump by letter, when titles are in A to Z order. The Recommended tab has no letters |
@@ -517,6 +517,10 @@ A Trakt app that's still in development only works for its owner and up to 16 pe
 | Press Down on an episode | See options for that episode |
 | Press Back | Close a menu or go back a step |
 | Press the TV button | Leave Luma. It opens the TV app or the Home Screen, depending on the Apple TV's Settings |
+
+**Manage a title.** Hold the centre button on a poster or episode. **Remove from Continue Watching** offers removal for your Plex account or hiding on this Apple TV. Restricted profiles can only hide locally. Restore hidden titles in Settings.
+
+**Delete movie from disk** or **Delete episode from disk** is permanent for everyone. Check the file name and version. Select **Cancel** to leave it alone. Only confirm if you intend to delete the file from your server.
 
 **While watching**
 
@@ -530,6 +534,8 @@ A Trakt app that's still in development only works for its owner and up to 16 pe
 | Press Up when a skip button shows | Skip an intro or credits |
 
 You can change the skip lengths, or turn on **Autoplay next episode**, in **Settings → Playback controls**. Autoplay starts off.
+
+**Out of sync after buffering?** Press Down and select **More → Resync playback**. Luma reloads at the current position.
 
 **Rearranging the sidebar.** Press the centre button to pick up a row, move it with Up or Down, then press again to drop it. Play/Pause hides or shows a row. Home always stays visible and Settings stays at the bottom. Press Back to save.
 
@@ -585,7 +591,7 @@ If you use the renewal helper, it still holds the **old** copy and pauses. Appro
 
 | What you see | What to do |
 |---|---|
-| GitHub shows a 404 page | Sign in with the account that was invited, and check that you accepted the invitation |
+| Xcode can’t clone Luma | Check the HTTPS address in [chapter 5](#5-copying-luma-from-github). Use an empty folder for the first clone |
 | "tvOS is not installed", or your TV can't be chosen | Finish the tvOS download in [chapter 4](#4-getting-xcode-ready). If your TV runs a newer tvOS, update Xcode |
 | The Apple TV isn't listed on the Mac | Use the same network for both, and keep Remote App and Devices open on the TV |
 | "Signing requires a development team" | Choose your name under Team. See [chapter 7](#7-choosing-your-team-for-signing) |
@@ -626,13 +632,15 @@ If you use the renewal helper, it still holds the **old** copy and pauses. Appro
 | A channel you know works isn't listed | Its name may not match a sports network that Luma recognises |
 | "Couldn't open…" a sports app | Install the app and sign in to it, or scan the code with your phone |
 
+### Common questions
+
 **Does my Mac need to stay on?** Not to watch, unless it's also your Plex server, your tuner or where your files live. The renewal helper needs it on for some of the last three days before the profile expires.
 
-**Does Luma change my Plex files?** It doesn't edit your video files. Some actions do change Plex itself. Watching updates your progress, and *Mark watched*, *Fix Match* and *Change Poster* save to your server.
+**Can Luma change my Plex library?** Yes. Playback updates your progress. Mark watched, Fix Match and Change Poster save changes to Plex. Where Plex allows it, you can permanently delete a file for everyone. **Remove from Continue Watching** leaves the file on disk.
 
 **Does Luma send my streaming passwords anywhere?** It never asks for them. You sign in inside each service's own app.
 
-**Can I share my signed copy with a friend?** No. It's signed for your account and your devices. They need their own invitation and their own build.
+**Can I share my signed copy with a friend?** Share the [project link](https://github.com/dazzopardi09/Luma) instead. Each person signs their own build for their own devices.
 
 **Can I get Atmos through my receiver?** Not as untouched TrueHD Atmos from the Apple TV itself. With an NVIDIA Shield and a compatible Denon receiver, Luma can hand the movie to the Shield instead. See [chapter 14](#send-a-movie-to-an-nvidia-shield).
 

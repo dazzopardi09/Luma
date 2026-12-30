@@ -2,7 +2,7 @@
 import os,pathlib,http.server,subprocess,threading,tempfile,functools
 root=pathlib.Path(__file__).resolve().parents[1]
 os.chdir(root)
-with tempfile.TemporaryDirectory(dir=root/'Local') as tmp:
+with tempfile.TemporaryDirectory(dir=root/'.build/tests') as tmp:
     work=pathlib.Path(tmp)
     source=work/'PlayerTest.swift'
     source.write_text((root/'App/SportPlayback.swift').read_text()+'\n'+(root/'Tests/SportsPlayer.fixture').read_text())

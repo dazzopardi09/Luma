@@ -12,7 +12,7 @@ for c in ['flac','eac3','aac']:
   d=pathlib.Path(tmp)
   src=d/'source.mkv'
   subprocess.run(['ffmpeg','-v','error','-nostdin','-f','lavfi','-i','testsrc2=size=320x180:rate=25','-f','lavfi','-i','anullsrc=r=48000:cl=stereo','-t','21','-c:v','libx264','-g','75','-sc_threshold','0','-preset','ultrafast','-bsf:a',"noise=drop='between(pts*tb,6,7)'",'-c:a',c,str(src)],check=True)
-  subprocess.run([here/'Local/mux',src,d,'0','0'],capture_output=True,check=True,timeout=30)
+  subprocess.run([here/'.build/tests/mux',src,d,'0','0'],capture_output=True,check=True,timeout=30)
   a,b=packets(src),packets(d/'play.m3u8')
   assert 0.85<a[2]<1.15 and abs(a[0]-b[0])<0.003 and abs(a[1]-b[1])<0.003,(c,a,b)
   if c=='flac':assert b[2]<0.003

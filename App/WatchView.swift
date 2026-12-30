@@ -31,6 +31,11 @@ struct WatchView:View {
                             Image(uiImage:qr).interpolation(.none).resizable().frame(width:358,height:358).padding(32).background(.white,in:RoundedRectangle(cornerRadius:15))
                         }
                         Text(f.web.host ?? "").font(.system(size:26)).foregroundStyle(Color.amber)
+                        if watch.openManually != nil {
+                            Text("Open "+f.service.label+" to search").font(.system(size:28,weight:.semibold))
+                                .padding(.horizontal,26).frame(height:63).foregroundStyle(Color.ink)
+                                .background(.white,in:Capsule())
+                        }
                         Text("Back to sources").font(.system(size:25)).foregroundStyle(.secondary)
                     }else {
                         Text("Where to watch").font(.system(size:47,weight:.bold))

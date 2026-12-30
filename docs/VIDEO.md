@@ -2,14 +2,14 @@
 
 [Open the setup video](Luma-Setup.mp4) · [English captions](Luma-Setup.srt) · [Full written guide](../INSTALL.md)
 
-This 1 minute 41 second walkthrough follows the Plex setup in build 67. It uses enlarged illustrations, a sample library and on-screen instructions. The pointer shows where to click on the Mac. Amber highlights on the Siri Remote show which button to press. You can follow it with the sound off.
+This 1 minute 41 second walkthrough shows how to clone the public project and set up Plex. It uses illustrations based on build 67. For the latest screens and services, see the [build 71 guide](guide/INSTALL.md). It uses enlarged illustrations, a sample library and on-screen instructions. The pointer shows where to click on the Mac. Amber highlights on the Siri Remote show which button to press. You can follow it with the sound off.
 
 If you see GitHub’s file page, click **Download raw file**, then open the MP4 in QuickTime Player. Use the chapter menu or drag the playhead to the times below. Pause as you go. The first build can take several minutes.
 
 | Time | Follow along |
 | --- | --- |
 | 0:00 | Put the Mac, Apple TV and Plex server on the same home network. Install Xcode with tvOS support and add your own Apple Account. |
-| 0:19 | Accept the GitHub invite. Copy the HTTPS address from **Code**. In Xcode choose **Clone Git Repository**. Keep the folder for renewals. |
+| 0:19 | Open [Luma on GitHub](https://github.com/dazzopardi09/Luma). Copy the HTTPS address from **Code**. In Xcode choose **Clone Git Repository**. Keep the folder for renewals. |
 | 0:35 | On Apple TV, open **Settings → Remotes and Devices → Remote App and Devices**. Enter the TV pairing code in Xcode on your Mac. |
 | 0:50 | Choose your team in **Signing & Capabilities**, select your actual TV and click **Run**. Wait for Luma to open. |
 | 1:06 | Choose **Link Plex**. On your phone, enter the code from Luma at [plex.tv/link](https://plex.tv/link). The film uses **DEMO** as an example. Choose your own Plex server on the TV. |

@@ -6,9 +6,7 @@
 
 ## Without a Mac
 
-This version comes from GitHub. The Apple TV App Store cannot install a GitHub project. There is **no TestFlight beta available yet**. If you only have an Apple TV, wait for the owner to offer a TestFlight invite.
-
-If you later receive an email invitation, install **TestFlight** from the App Store on Apple TV. Open the email on a phone or computer, choose **View in TestFlight**, then use the code under **Redeem** in TestFlight on the TV. Choose Luma and **Install**. A GitHub invitation only gives access to the project. [Apple's tvOS TestFlight instructions](https://testflight.apple.com/) explain both email and public links.
+You need a Mac with Xcode to install this beta. There’s no App Store or TestFlight version. The Mac can sleep after installation unless it hosts your files or Plex. Optional automatic renewal needs the Mac periodically.
 
 ## Before you start
 
@@ -25,12 +23,11 @@ If you later receive an email invitation, install **TestFlight** from the App St
 
 ## 2. Open the project from GitHub
 
-1. Accept the repository invitation. Open [Luma on GitHub](https://github.com/dazzopardi09/Luma) using the invited account.
-2. Choose **Code → HTTPS** and press the copy button next to the address.
-3. In Xcode choose **Clone Git Repository** on the welcome screen, or **Integrate → Clone**. Paste the address. If prompted, authorise the GitHub account that received the invitation. A GitHub account is separate from an Apple Account.
-4. Choose an empty location you can keep and click **Clone**. If the project doesn't open automatically, double-click **Luma.xcodeproj** in the new folder.
+1. Open [Luma on GitHub](https://github.com/dazzopardi09/Luma). Choose **Code → HTTPS** and copy the address.
+2. In Xcode choose **Clone Git Repository** on the welcome screen, or **Integrate → Clone**. Paste the address. You can also paste `https://github.com/dazzopardi09/Luma.git` directly.
+3. Choose an empty location you can keep and click **Clone**. If the project doesn't open automatically, double-click **Luma.xcodeproj** in the new folder.
 
-If Xcode won't sign in to GitHub, use [GitHub Desktop](https://desktop.github.com/) on the Mac. Sign in with the invited account, choose **File → Clone Repository**, select Luma, then open **Luma.xcodeproj** from the folder it creates.
+If cloning in Xcode fails, open [GitHub Desktop](https://desktop.github.com/), choose **File → Clone Repository → URL**, paste the same HTTPS address and click **Clone**. Open **Luma.xcodeproj** from the new folder.
 
 **Check** — You should see a blue Luma project at the top of Xcode's left sidebar. Only build a copy you trust. When you press Run, Luma's build scripts download and check its media libraries automatically.
 
@@ -60,6 +57,10 @@ If Xcode won't sign in to GitHub, use [GitHub Desktop](https://desktop.github.co
 ## 6. Try it with the remote
 
 Open **Movies**, select a poster and choose **Play**. Press **Play/Pause** twice to pause and resume. Press **Back** to leave playback. This can update your Plex history. From the Apple TV Home Screen, reopen Luma and check that your library comes back. You can quit Xcode after installation. Keep the machine hosting Plex and your files awake.
+
+Hold the centre button on a Continue Watching poster to find **Remove from Continue Watching**. You can hide it locally or remove it for your Plex account. Restricted profiles can only hide it locally. This keeps the file and watched status intact.
+
+**Delete movie from disk** and **Delete episode from disk** are separate actions. Confirming permanently removes the selected file for everyone on that Plex server. Choose **Cancel** if you only want to tidy Home.
 
 ## Automatic renewal
 
@@ -93,7 +94,6 @@ For new releases, review the changes, use **Integrate → Pull** and press **Run
 
 | What you see | What to try |
 | --- | --- |
-| GitHub shows 404 or asks for access | Check the owner invited your exact GitHub username and you accepted the invitation. |
 | TV missing | Keep Remote App and Devices open. Check both devices are on the same network, then try pairing again. |
 | “tvOS is not installed” or incompatible destination | Finish the tvOS download in Xcode Settings, update Xcode if necessary and select the named TV again. |
 | “Signing requires a development team” | Choose your name in Step 4. If Apple says an identifier is already registered to someone else, add a unique suffix once, then keep it for renewals. |
@@ -139,7 +139,7 @@ The helper uses the Mac’s Python 3, OpenSSL and Xcode. It creates a new remote
 
 ## Optional features
 
-For combined results choose **Streaming → Search Plex and streaming** or **Search → Include streaming via Plex Discover**. Streaming uses Australian Plex Discover listings and links for the services you choose. Install and sign in to the provider apps separately. Search can include Discover titles outside your subscriptions. Listings are not a complete copy of your personal accounts. The destination app decides how Back returns to Luma.
+For combined results choose **Streaming → Search & services → Search Plex and streaming** or **Search → Include streaming via Plex Discover**. Streaming uses Australian Plex Discover listings and links for the services you choose. You can select 7plus, 9Now, 10 and Paramount+ alongside the other services. Luma can suggest some installed apps but cannot verify your subscriptions. Install and sign in to the provider apps separately. Search can include Discover titles outside your subscriptions. Listings are not a complete copy of your personal accounts. The destination app decides how Back returns to Luma.
 
 Trakt is optional and requires a registered public client ID supplied by the builder. This project includes no owner's login, private app registration, receiver pairing, watch history, companion server or hosted signing service. A decoder or a silent audio format check does not enable HDMI bitstream passthrough.
 
