@@ -2,13 +2,19 @@
 
 Search your Plex library and Australian streaming listings with one remote. Play your own films and shows in Luma, or open a title in the provider’s app where supported.
 
-**Public beta · Build 73 · tvOS 18+**
+**Public beta · Build 82 · tvOS 18+**
 
 [See it in action](#watch-luma-in-action) · [Set up with AI](#set-up-luma-with-ai) · [Check your setup](#what-you-need) · [Install Luma](docs/guide/INSTALL.md) · [Get the PDF](docs/guide/Luma-Installation-Guide.pdf)
 
 ![Luma Home with six portrait posters, Continue Watching and Recently Added](docs/guide/images/01-home.jpg)
 
 *Illustration with fictional titles and AI-generated artwork.*
+
+## What’s fixed in build 82
+
+Some Plex Live TV channels stopped after about three minutes, even while the picture was playing. Luma now tells Plex when you’re watching or paused, so Plex can keep that channel open. When you leave, Luma releases only your session.
+
+To update, pull the latest code and run Luma from Xcode again using the same Apple team and bundle identifier. [Read the release notes](https://github.com/dazzopardi09/Luma/releases/tag/v1.0.0-beta.82).
 
 ## Watch Luma in action
 

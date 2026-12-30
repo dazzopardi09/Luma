@@ -7,6 +7,7 @@ import Foundation
     private var lease:SportSession?
     private var startTask:Task<Void,Never>?
     private var watchdog:Task<Void,Never>?
+    private var reporting:Task<Void,Never>?
     private var observations=[NSObjectProtocol]()
     private var finished=false
     private var connection:URLSession=PlexAPI.session
@@ -47,6 +48,21 @@ import Foundation
         }
         player.replaceCurrentItem(with:item)
         player.play()
+        if let timeline=lease?.timeline {
+            reporting=Task { [weak self] in
+                var previous:PlexLiveTimeline.State?
+                var next=0.0
+                while !Task.isCancelled,let sample=self?.liveSample() {
+                    let now=ProcessInfo.processInfo.systemUptime
+                    if previous != sample.state || now>=next {
+                        previous=sample.state
+                        next=now+9
+                        await timeline.send(sample.state,seconds:sample.seconds)
+                    }
+                    do {try await Task.sleep(nanoseconds:500_000_000)} catch {return}
+                }
+            }
+        }
         watchdog=Task { [weak self] in
             var waiting=0
             while !Task.isCancelled {
@@ -60,8 +76,21 @@ import Foundation
             }
         }
     }
+    private func liveSample()->(state:PlexLiveTimeline.State,seconds:Double)? {
+        guard !finished,let item=player.currentItem else{return nil}
+        let state:PlexLiveTimeline.State
+        switch player.timeControlStatus {
+        case .playing:state = .playing
+        case .paused:state = .paused
+        default:state = .buffering
+        }
+        return (state,item.currentTime().seconds)
+    }
     func stop(){
         guard !finished else{return}
+        let finalTime=player.currentTime().seconds
+        let pending=reporting
+        pending?.cancel();reporting=nil
         finished=true
         startTask?.cancel();watchdog?.cancel()
         observations.forEach{NotificationCenter.default.removeObserver($0)}
@@ -71,7 +100,15 @@ import Foundation
         if let session=lease {
             lease=nil
             let client=connection
-            Task.detached {await session.close(using:client)}
+            Task.detached {
+                // No in-flight playing report may run after stopped. Keep the
+                // final report scoped to the consumer that made this tune.
+                if let pending,let timeline=session.timeline {
+                    await pending.value
+                    await timeline.send(.stopped,seconds:finalTime)
+                }
+                await session.close(using:client)
+            }
         }
     }
 }

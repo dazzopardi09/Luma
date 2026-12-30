@@ -301,6 +301,7 @@ struct SportSession {
     let playlist:URL
     private let stop:URL?
     private let relay:PlexSportStream?
+    var timeline:PlexLiveTimeline? {relay?.timeline}
     init(playlist:URL,relay:PlexSportStream) {
         self.playlist=playlist;self.relay=relay;stop=nil
     }

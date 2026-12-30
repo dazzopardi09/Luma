@@ -1,10 +1,50 @@
 import Foundation
 import Network
+import OSLog
+
+/// A Plex Live TV subscription expires even while HLS fragments are still being
+/// downloaded. Report the live session, never the programme's library bookmark.
+struct PlexLiveTimeline {
+    enum State:String { case buffering,playing,paused,stopped }
+    struct Target {
+        let key:String
+        let ratingKey:String?
+    }
+    let api:PlexAPI
+    let consumer:String
+    let target:Target
+    private static let log=Logger(subsystem:"app.lumaplayer",category:"LiveTV")
+
+    func send(_ state:State,seconds:Double) async {
+        // A live window has no fixed duration. A guide entry can end without
+        // the stream ending, so don't submit its duration as a seek limit.
+        let ms=seconds.isFinite && seconds>0 && seconds<1e10 ? Int64(seconds*1000):0
+        var params=["key":target.key,"state":state.rawValue,"time":String(ms),
+                    "playbackTime":String(ms),"hasMDE":"1","live":"1"]
+        if let id=target.ratingKey {params["ratingKey"]=id}
+        do {
+            try Task.checkCancellation()
+            let url=try api.server.url("/:/timeline",params)
+            _=try await PlexAPI.fetch(url,client:consumer,token:api.server.token,method:"POST",
+                                      timeout:4,headers:["X-Plex-Session-Identifier":consumer],connection:api.local)
+        } catch {
+            guard !Task.isCancelled else{return}
+            // Never log a URL, token, title or identifier. A lost update must
+            // not interrupt the picture. The next sample retries the report.
+            if case PlexProblem.failed(let status)=error {
+                Self.log.error("Plex Live TV timeline HTTP status \(status, privacy:.public)")
+            } else {
+                Self.log.error("Plex Live TV timeline unavailable")
+            }
+        }
+    }
+}
 
 /// Plex handles the upstream IPTV address for Redirect-mode tuners. AVPlayer
 /// only receives a temporary, loopback-only URL. Keep Plex tokens in headers.
 final class PlexSportStream: @unchecked Sendable {
     private let api:PlexAPI
+    let timeline:PlexLiveTimeline
     private let session:String
     private let listener:NWListener
     private let queue=DispatchQueue(label:"app.luma.sport")
@@ -19,7 +59,8 @@ final class PlexSportStream: @unchecked Sendable {
     }
     private var master=Data()
 
-    private init(_ api:PlexAPI,session:String)throws {
+    private init(_ api:PlexAPI,session:String,target:PlexLiveTimeline.Target)throws {
+        timeline=PlexLiveTimeline(api:api,consumer:session,target:target)
         self.api=api
         self.session=session
         let tcp=NWParameters.tcp
@@ -27,7 +68,8 @@ final class PlexSportStream: @unchecked Sendable {
         tcp.requiredInterfaceType = .loopback
         listener=try NWListener(using:tcp)
     }
-    static func sessionPath(_ payload:Data)throws->String {
+    static func sessionPath(_ payload:Data)throws->String {try liveTarget(payload).key}
+    static func liveTarget(_ payload:Data)throws->PlexLiveTimeline.Target {
         guard payload.count<4_000_000,let body=try JSONSerialization.jsonObject(with:payload) as? Object,
               let box=body["MediaContainer"] as? Object else{throw PlexProblem.invalid}
         // Depending on PMS version, tune returns a video directly or inside a
@@ -41,12 +83,14 @@ final class PlexSportStream: @unchecked Sendable {
             for kind in ["Video","Metadata","MetadataItem"] {
                 guard let item=child(container,kind) else{continue}
                 let path=item.s("key")
+                let rating=item.s("ratingKey")
+                let id=rating.numericKey ? rating:nil
                 if path.hasPrefix(route) {
                     guard UUID(uuidString:String(path.dropFirst(route.count))) != nil else{throw PlexProblem.invalid}
-                    return path
+                    return .init(key:path,ratingKey:id)
                 }
                 if let uuid=child(item,"Media")?.s("uuid"),UUID(uuidString:uuid) != nil {
-                    return route+uuid
+                    return .init(key:route+uuid,ratingKey:id)
                 }
             }
         }
@@ -60,11 +104,11 @@ final class PlexSportStream: @unchecked Sendable {
         let consumer=UUID().uuidString.lowercased()
         let input=try await PlexAPI.fetch(api.server.url(path),client:consumer,token:api.server.token,
                                           method:"POST",timeout:18,headers:["X-Plex-Session-Identifier":consumer],connection:api.local)
-        let key=try sessionPath(input)
+        let target=try liveTarget(input)
         try Task.checkCancellation()
-        let stream=try PlexSportStream(api,session:consumer)
+        let stream=try PlexSportStream(api,session:consumer,target:target)
         do {
-            let url=try await stream.prepare(key)
+            let url=try await stream.prepare(target.key)
             return SportSession(playlist:url,relay:stream)
         }catch{
             await Task.detached {await stream.stop()}.value

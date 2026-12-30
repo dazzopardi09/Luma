@@ -23,6 +23,7 @@ private final class MockSport:URLProtocol {
     static var trace=[String]()
     static var redirect=false
     static var consumer:String?
+    static var timelines=[String]()
     static func events()->[String] {lock.withLock{trace}}
     override class func canInit(with request:URLRequest)->Bool {true}
     override class func canonicalRequest(for request:URLRequest)->URLRequest {request}
@@ -41,10 +42,25 @@ private final class MockSport:URLProtocol {
                 let consumer=request.value(forHTTPHeaderField:"X-Plex-Client-Identifier")
                 precondition(consumer != nil && consumer==request.value(forHTTPHeaderField:"X-Plex-Session-Identifier"))
                 Self.lock.withLock {Self.consumer=consumer}
-                let video:Object=["key":"/library/metadata/23","Media":[["uuid":uid]]]
+                let video:Object=["ratingKey":23,"key":"/library/metadata/23","Media":[["uuid":uid]]]
                 let op:Object=["Video":video]
                 let subscription:Object=["MediaGrabOperation":[op]]
                 body=["MediaSubscription":[subscription]]
+            case "/:/timeline":
+                let query=URLComponents(url:url,resolvingAgainstBaseURL:false)!.queryItems!
+                func field(_ name:String)->String? {query.first{$0.name==name}?.value}
+                precondition(request.httpMethod=="POST" && field("key")=="/livetv/sessions/"+uid)
+                precondition(field("live")=="1" && field("ratingKey")=="23")
+                precondition(field("time")==field("playbackTime") && field("duration")==nil)
+                precondition(field("X-Plex-Token")==nil && field("session")==nil)
+                Self.lock.withLock {
+                    precondition(Self.consumer != nil)
+                    precondition(Self.consumer==request.value(forHTTPHeaderField:"X-Plex-Session-Identifier"))
+                    precondition(Self.consumer==request.value(forHTTPHeaderField:"X-Plex-Client-Identifier"))
+                    Self.timelines.append(field("state")!+" "+field("time")!)
+                    if Self.timelines.count==2 {status=503}
+                }
+                body=[:]
             case let target where target.hasPrefix("/video/:/transcode/universal/"):
                 body=[:]
                 let session=request.value(forHTTPHeaderField:"X-Plex-Session-Identifier")!
@@ -265,6 +281,10 @@ private final class MockSport:URLProtocol {
         }
         let lease=try await feed.tune(list[0])
         check(lease.playlist.absoluteString==testOrigin+testPath,"HLS session")
+        check(lease.timeline==nil,"a direct tuner playlist never sends Plex timelines")
+        let badRating=try JSONSerialization.data(withJSONObject:["MediaContainer":["Video":["key":sessionKey,"ratingKey":"../outside"]]])
+        let anonymous=try PlexSportStream.liveTarget(badRating)
+        check(anonymous.ratingKey==nil && anonymous.key==sessionKey,"ignore invalid rating keys")
         await lease.close(using:mock)
         check(MockSport.events().last!.hasPrefix("DELETE "),"release")
         let p=SportPlayback()
@@ -281,6 +301,12 @@ private final class MockSport:URLProtocol {
         let countBefore=MockSport.events().count
         let route=try await feed.tune(list[0])
         let baseURL=route.playlist.deletingLastPathComponent()
+        guard let timeline=route.timeline else{preconditionFailure("Plex relay lacks timeline")}
+        await timeline.send(.buffering,seconds:.nan)
+        await timeline.send(.playing,seconds:1.25) // Simulate a failed update, keep the stream.
+        await timeline.send(.paused,seconds:3)
+        await timeline.send(.playing,seconds:3601.5) // Outlive the guide slot.
+        check(MockSport.lock.withLock{MockSport.timelines}==["buffering 0","playing 1250","paused 3000","playing 3601500"],"Plex state and position, including a rejected update")
         check(MockSport.lock.withLock{MockSport.consumer != nil && MockSport.consumer != server.client},"distinct viewing id linked from tune to stop")
         check(route.playlist.host=="127.0.0.1" && route.playlist.query==nil,"local only playlist")
         let session=URLSession(configuration:.ephemeral)
@@ -292,6 +318,8 @@ private final class MockSport:URLProtocol {
         check(String(decoding:chunkList,as:UTF8.self).contains("00001.ts"),"media playlist")
         let (segment,_)=try await session.data(from:baseURL.appendingPathComponent("base/00001.ts"))
         check(segment==Data([71,0,0]),"media segment")
+        await timeline.send(.stopped,seconds:3603)
+        check(MockSport.lock.withLock{MockSport.timelines.last}=="stopped 3603000","final timeline state")
         await route.close(using:mock)
         await route.close(using:mock)
         let requests=MockSport.events().dropFirst(countBefore)
