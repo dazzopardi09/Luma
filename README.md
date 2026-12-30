@@ -2,7 +2,7 @@
 
 Search your Plex library and Australian streaming listings with one remote. Play your own films and shows in Luma, or open a title in the provider’s app where supported.
 
-**Public beta · Build 71 · tvOS 18+**
+**Public beta · Build 72 · tvOS 18+**
 
 [See it in action](#watch-luma-in-action) · [Set up with AI](#set-up-luma-with-ai) · [Check your setup](#what-you-need) · [Install Luma](docs/guide/INSTALL.md) · [Get the PDF](docs/guide/Luma-Installation-Guide.pdf)
 
@@ -71,7 +71,7 @@ For a compatible TrueHD Atmos or DTS:X soundtrack, the Shield plays **both pictu
 
 [Setup walkthrough (1 min 41 s)](docs/Luma-Setup.mp4) · [Chapters and credits](docs/VIDEO.md) · [Captions](docs/Luma-Setup.srt)
 
-The illustrated videos use an earlier layout. See the written guide for build 71. If GitHub opens a file page, choose **Download raw file** to watch the MP4.
+The illustrated videos use an earlier layout. The build 71 guide still applies. In build 72, Sports now uses the full library width, giving programme titles more room. If GitHub opens a file page, choose **Download raw file** to watch the MP4.
 
 **Free signing expires after seven days.** Run again in Xcode or enable the optional [automatic renewal helper](INSTALL.md#automatic-renewal) after your first successful install. It needs your Mac awake and signed in periodically, the TV reachable and Luma closed. Apple may ask you to sign in again.
 

@@ -248,11 +248,10 @@ struct Cinema:View {
                 }else{
                     if model.isHome {spotlight}
                     else if model.tabbed {libraryPage}
+                    else if model.isSports {SportsPage(model:model)}
                     else {
                         backdrop
-                        Group {
-                            if model.isSports {SportsPage(model:model)} else {page}
-                        }.offset(x:75)
+                        page.offset(x:75)
                     }
                     navigationOverlay
                 }

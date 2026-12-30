@@ -94,14 +94,14 @@ struct SportsPage:View {
             }.frame(height:82).padding(.bottom,22)
             if board.guideEnabled {filters.padding(.bottom,36)}
             HStack(alignment:.top,spacing:36){
-                if board.guideEnabled {stations.frame(width:990)}
+                if board.guideEnabled {stations.frame(maxWidth:.infinity,alignment:.leading)}
                 else {
                     VStack(alignment:.leading,spacing:24){
                         Image(systemName:"sportscourt").font(.system(size:68)).foregroundStyle(tint)
                         Text(board.apps.isEmpty ? "Make Sports yours":"Your sports apps").font(.system(size:52,weight:.bold))
                         Text(board.apps.isEmpty ? "Choose your subscriptions or connect your Plex Live TV guide in Manage sports." : "Choose an app to watch there. Add Plex Live TV in Manage sports for a live guide and playback here.")
                             .font(.system(size:32)).lineSpacing(6).foregroundStyle(.white.opacity(0.8)).frame(width:770,alignment:.leading)
-                    }.frame(width:990,height:460,alignment:.leading)
+                    }.frame(height:460).frame(maxWidth:.infinity,alignment:.leading)
                 }
                 services.frame(width:376)
             }
@@ -119,8 +119,9 @@ struct SportsPage:View {
                 Label(!board.guideEnabled || board.area == .filters ? "Back to menu":"Back to filters",systemImage:"chevron.backward")
             }.font(.system(size:23,weight:.medium)).foregroundStyle(.white.opacity(0.74))
         }
-        .padding(.leading,52).padding(.trailing,66).padding(.top,58).padding(.bottom,56)
-        .frame(width:1520,height:1080,alignment:.topLeading)
+        .frame(width:BrowseLayout.contentWidth,alignment:.leading)
+        .padding(.leading,BrowseLayout.leading).padding(.top,58).padding(.bottom,56)
+        .frame(width:1920,height:1080,alignment:.topLeading)
         .background(RadialGradient(colors:[Color(red:0.04,green:0.23,blue:0.22),Color.ink],center:.topTrailing,startRadius:10,endRadius:1130))
         .task(id:"\(model.sportsRefresh)-\(active)"){
             guard active,board.guideEnabled else{return}
@@ -155,7 +156,7 @@ struct SportsPage:View {
                 VStack(spacing:27) {
                     Image(systemName:board.tab == .stars ? "star":"sportscourt").font(.system(size:63)).foregroundStyle(tint)
                     Text(empty).font(.system(size:29,weight:.medium)).multilineTextAlignment(.center).lineLimit(4).frame(width:660)
-                }.frame(width:990,height:410).background(.white.opacity(0.055),in:RoundedRectangle(cornerRadius:24))
+                }.frame(height:410).frame(maxWidth:.infinity).background(.white.opacity(0.055),in:RoundedRectangle(cornerRadius:24))
             }else{
                 ForEach(start..<min(start+5,list.count),id:\.self){i in
                     station(list[i],hot:focused && board.area == .stations && board.index==i)

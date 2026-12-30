@@ -1,6 +1,12 @@
 import SwiftUI
 import UIKit
 
+// Sports and the library tabs share the same edges beneath the sidebar overlay.
+enum BrowseLayout {
+    static let leading:CGFloat = 176
+    static let contentWidth:CGFloat = 1658
+}
+
 // Keep transparencies in Plex title art. A server without clear logos
 // falls back to the same name as the selected card.
 struct Wordmark:View {
@@ -278,7 +284,7 @@ extension Cinema {
                     let hot=model.toolbar && model.side==nil && cursor==tabs.count
                     pill("Search & services",icon:"magnifyingglass",hot:hot).fixedSize()
                 }
-            }.frame(width:1658).offset(x:176,y:143)
+            }.frame(width:BrowseLayout.contentWidth).offset(x:BrowseLayout.leading,y:143)
     }
     private func posterRows(_ b:Browse,_ first:Int)->some View {
         let end=min(first+2,b.rails.count)
