@@ -83,7 +83,7 @@ The project's own code is shared under the [PolyForm Noncommercial License 1.0.0
 | Series | A picture for every episode. Select one and it plays |
 | Playback | Scrubbing, audio and subtitle choices, chapters and skip buttons where Plex supplies them |
 | Yours | My List, suggestions from your own library, a sidebar you can rearrange |
-| Streaming | Netflix, Stan, Prime Video, BINGE, HBO Max, ABC iview, SBS On Demand, 7plus, 9Now, 10 and Paramount+. Australian listings open in each provider’s own app |
+| Streaming | Netflix, Stan, Prime Video, BINGE, HBO Max, ABC iview, SBS On Demand, 9Now, 10 and Paramount+. Australian listings open in each provider’s own app |
 | Search | The search on the Streaming page covers your own libraries and streaming together |
 | Where to watch | Each streaming title lists offers from the services you selected, free or with a subscription. Some titles have no listing |
 | Shared folders | Play video files from a shared folder on your network, without Plex |

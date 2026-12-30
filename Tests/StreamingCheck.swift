@@ -1,7 +1,7 @@
 import Foundation
 
 @main enum StreamingCheck {
-    static func main() {
+    @MainActor static func main() async throws {
         var total=0
         func check(_ ok:Bool,_ message:String){
             precondition(ok,message);total+=1
@@ -81,10 +81,10 @@ import Foundation
         check(Service.selected(Service.initialTabs(nil,detected:[])).isEmpty,"no detections on first use")
         check(Service.selected(Service.initialTabs(nil,detected:[.netflix,.stan,.paramount])).isEmpty,"paid-only installation requires opt-in")
         check(Service.selected(["netflix","stan"]) == [.netflix,.stan],"keep existing opt-ins")
-        let known=Service.detected{["tenplay","com.swm.live","ninenow","stan","paramountplus"].contains($0.scheme)}
-        check(known==[.seven,.nine,.ten,.stan,.paramount],"local handlers")
-        check(Service.initialTabs(nil,detected:known)==["7plus","9now","tenplay"],"no paid assumptions")
-        check(Service.initialTabs(["stan","abc-iview","tenplay"],detected:known)==["stan","abc-iview","tenplay","7plus","9now"],"extend without removing or duplicating")
+        let known=Service.detected{["tenplay","ninenow","stan","paramountplus"].contains($0.scheme)}
+        check(known==[.nine,.ten,.stan,.paramount],"local handlers")
+        check(Service.initialTabs(nil,detected:known)==["9now","tenplay"],"no paid assumptions")
+        check(Service.initialTabs(["stan","abc-iview","tenplay"],detected:known)==["stan","abc-iview","tenplay","9now"],"extend without removing or duplicating")
         check(Service.initialTabs([],detected:known)==nil && Service.initialTabs(["stan"],detected:[])==nil,"Plex only and missing apps")
         check(Service.picker(known).prefix(known.count).allSatisfy{known.contains($0)} && Set(Service.picker(known))==Set(Service.allCases),"manual options retained")
         check(Service.nine.menuLabel(known).contains("Detected") && Service.max.menuLabel(known)=="HBO Max","only detected items marked")
@@ -92,8 +92,7 @@ import Foundation
             var t=s;t["platform"]=id;t["platformUrl"]=link;t["offerType"]=id=="paramount-plus" ? "subscription":"free"
             return Offer(t)
         }
-        for (id,link,service) in [("7plus","https://7plus.com.au/the-shows",Service.seven),
-                                  ("9now","https://www.9now.com.au/demo",.nine),
+        for (id,link,service) in [("9now","https://www.9now.com.au/demo",Service.nine),
                                   ("9now","https://www.9now.com.au/demo/season-1/episode-1",.nine),
                                   ("tenplay","https://10.com.au/movie/season-2/episode-1",.ten),
                                   ("tenplay","https://10play.com.au/sample",.ten),
@@ -104,10 +103,63 @@ import Foundation
                 check(channel(id,bad)==nil,"blocked malformed/foreign destination")
             }
         }
+        let ten=channel("tenplay","https://10play.com.au/sample/season-2/episode-1?ref=ignore#extra")!
+        let series=await ten.resolved(forSeries:true)
+        let movie=await ten.resolved()
+        var attempts=[String]()
+        func tryCatchUp(_ offer:Offer,accept:Int) async throws -> Bool {
+            attempts.removeAll()
+            return try await offer.openCatchUp { link,universal in
+                attempts.append((universal ? "link ":"app ")+link.absoluteString)
+                return attempts.count==accept
+            }
+        }
+        let both=["link https://10.com.au/sample","link https://10play.com.au/sample"]
+        let exact=try await tryCatchUp(series,accept:1)
+        check(exact && attempts==Array(both.prefix(1)),"10 series opens once without starting an arbitrary episode")
+        let programmePath="/show/sample/sh123456abc"
+        let catalogue=channel("tenplay","https://10.com.au"+programmePath+"?ref=ignore")!
+        let programme=await catalogue.resolved(forSeries:true)
+        let openedProgramme=try await tryCatchUp(programme,accept:1)
+        let nativeTen="app tenplay://show/sample/sh123456abc"
+        check(openedProgramme && attempts==[nativeTen],"10 passes the slug and show ID to the TV app")
+        let retries=try await tryCatchUp(programme,accept:3)
+        check(retries && attempts==[nativeTen,"link https://10.com.au"+programmePath,"link https://10play.com.au"+programmePath],"10 retries keep the full path")
+        check(channel("tenplay","https://10.com.au/show/sample/wrong")?.catchUpTitle==nil,"no guessed 10 command")
+        check(channel("tenplay","https://10.com.au/show/login/sh123")==nil,"reserved path rejected")
+        let legacy=try await tryCatchUp(series,accept:2)
+        check(legacy && attempts==both,"legacy title link can open without a second app launch")
+        let missing=try await tryCatchUp(series,accept:0)
+        check(!missing && attempts==both,"missing 10 returns control to Luma without opening Home")
+        let filmLink=try await tryCatchUp(movie,accept:1)
+        check(filmLink && attempts==["link https://10.com.au/sample/season-2/episode-1"],"10 media path preserved and tracking removed")
+        let nine=channel("9now","https://www.9now.com.au/sample/?tracking=1#fragment")!
+        let handled9=try await tryCatchUp(nine,accept:1)
+        check(handled9 && attempts==["app ninenow://www.9now.com.au/sample"],"9Now needs the host, no trailing slash or tracking")
+        let failed9=try await tryCatchUp(nine,accept:0)
+        check(!failed9 && attempts==["app ninenow://www.9now.com.au/sample","link https://www.9now.com.au/sample/"],"9Now never sends the viewer to Home automatically")
+        check(Service.allCases.map(\.rawValue)==["netflix","stan","amazon-prime-video","binge","max","abc-iview","sbs-on-demand","9now","tenplay","paramount-plus"],"only supported providers")
+        check(Service.selected(["retired","stan"]) == [.stan],"ignore removed providers in saved preferences")
+        check(Service.initialTabs(["retired","stan"],detected:known)==["stan","9now","tenplay"],"do not revive retired tabs")
+        check(channel("retired","https://example.com/show")==nil,"removed service cannot supply a watch option")
+        let ep=channel("9now","https://www.9now.com.au/sample/season-1/episode-2")!
+        let page9=await ep.resolved(forSeries:true)
+        check(page9.catchUpTitle?.absoluteString=="ninenow://www.9now.com.au/sample","9Now series goes to the programme")
+        let otherService=try await tryCatchUp(Offer(s)!,accept:1)
+        check(!otherService && attempts.isEmpty,"10 handling stays provider-specific")
+        let cancelled=Task { @MainActor in
+            try await series.openCatchUp { _,_ in
+                attempts.append("cancel")
+                withUnsafeCurrentTask { $0?.cancel() }
+                return false
+            }
+        }
+        do {_ = try await cancelled.value;check(false,"cancellation must stop the app fallback")}
+        catch is CancellationError {check(attempts==["cancel"],"no app launch after Back")}
         let wrap="https://paramountplus.qflm.net/id?u="
         check(channel("paramount-plus",wrap+"https%3A%2F%2Fwww.paramountplus.com%2Fau%2Fmovies%2Fexample%2F")?.web.absoluteString=="https://www.paramountplus.com/au/movies/example/","unwrap AU destination")
         check(channel("paramount-plus",wrap+"https://evil.org/shows/demo/")==nil && channel("paramount-plus",wrap+"https://www.paramountplus.com/shows/title/&u=other")==nil,"reject redirection")
-        check(channel("9now","https://7plus.com.au/demo")==nil && channel("tenplay","https://10.com.au/login")==nil,"provider mismatch and account path")
+        check(channel("9now","https://10.com.au/demo")==nil && channel("tenplay","https://10.com.au/login")==nil,"provider mismatch and account path")
         var prime=s;prime["platform"]="amazon-prime-video"
         check(Offer(prime)==nil,"no arbitrary affiliate target")
         prime["platformInfo"]=["tvOS":["url":"aiv://play?gti=amzn1.dv.gti.12345678-abcd-1234-abcd-123456789012"]]

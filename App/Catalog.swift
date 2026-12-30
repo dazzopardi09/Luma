@@ -622,7 +622,16 @@ import SwiftUI
     }
     func reorder(){
         prefs.set(screen.sort,forKey:scope+"sort."+screen.key);prefs.set(screen.filter,forKey:scope+"filter."+screen.key)
-        screen.grid(library[screen.key] ?? []);toolbar=screen.rails.isEmpty;remember()
+        // Only a deliberate sort or filter starts at the first result.
+        // Refreshes and cancelling the menu still keep the current poster.
+        var page=screen
+        page.grid(library[page.key] ?? [])
+        page.jump(row:0,column:0)
+        letterOrigin=nil
+        screen=page
+        toolbar=page.rails.isEmpty
+        if toolbar {prefs.removeObject(forKey:pageKey)}
+        remember()
     }
     func show(_ item:Title,quick:Bool=false) {
         remember()

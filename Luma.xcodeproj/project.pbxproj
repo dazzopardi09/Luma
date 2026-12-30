@@ -192,7 +192,7 @@
 					"-framework",
 					"Network",
 				);
-				CURRENT_PROJECT_VERSION = "72";
+				CURRENT_PROJECT_VERSION = "73";
 				MARKETING_VERSION = "1.0";
 				LUMA_TRAKT_CLIENT_ID = "";
 			};
@@ -867,7 +867,7 @@
 					"-framework",
 					"Network",
 				);
-				CURRENT_PROJECT_VERSION = "72";
+				CURRENT_PROJECT_VERSION = "73";
 				MARKETING_VERSION = "1.0";
 				LUMA_TRAKT_CLIENT_ID = "";
 			};

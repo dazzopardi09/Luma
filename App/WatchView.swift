@@ -23,7 +23,31 @@ struct WatchView:View {
                     }
                 }.frame(width:720,alignment:.leading)
                 VStack(alignment:.leading,spacing:19){
-                    if let f=watch.fallback {
+                    if let provider=watch.fallback?.service,provider.isCatchUp,watch.openManually != nil {
+                        Text("Title link unavailable").font(.system(size:45,weight:.bold))
+                        Text(provider.label+" couldn’t open this title directly. You can search in the app or go back to choose another source.")
+                            .font(.system(size:29)).lineSpacing(6)
+                        Text("Open "+provider.label+" to search")
+                            .font(.system(size:28,weight:.semibold))
+                            .padding(.horizontal,26).frame(height:63).foregroundStyle(Color.ink)
+                            .background(.white,in:Capsule())
+                        Text("Back to sources").font(.system(size:25)).foregroundStyle(.secondary)
+                    }else if let provider=watch.fallback?.service,provider.isCatchUp {
+                        Text("Couldn’t open "+provider.label).font(.system(size:45,weight:.bold))
+                        Text(watch.storeUnavailable
+                             ? "Open the App Store on your Apple TV and search for "+provider.label+"."
+                             : "Install or update "+provider.label+" on this Apple TV, then try again.")
+                            .font(.system(size:29)).lineSpacing(6)
+                        Text("If asked to sign in, follow the instructions in the "+provider.label+" app.")
+                            .font(.system(size:26)).foregroundStyle(.secondary).lineSpacing(4)
+                        Text(watch.storeLink == nil ? "Back to sources":"View "+provider.label+" in the App Store")
+                            .font(.system(size:28,weight:.semibold))
+                            .padding(.horizontal,26).frame(height:63).foregroundStyle(Color.ink)
+                            .background(.white,in:Capsule())
+                        if watch.storeLink != nil {
+                            Text("Back to sources").font(.system(size:25)).foregroundStyle(.secondary)
+                        }
+                    }else if let f=watch.fallback {
                         Text("Open with "+f.service.label).font(.system(size:45,weight:.bold))
                         Text("This Apple TV couldn’t open the link. Scan it with your phone or search for this title in the app.")
                             .font(.system(size:29)).lineSpacing(6)
@@ -57,7 +81,7 @@ struct WatchView:View {
                             }
                         }
                         if watch.count>5 {Text("\(watch.cursor+1) of \(watch.count)").font(.system(size:24)).foregroundStyle(.secondary)}
-                        Text("Streaming opens in the provider’s app where supported. Availability depends on your plan.").font(.system(size:24)).foregroundStyle(.white.opacity(0.72)).lineSpacing(4)
+                        Text(watch.catchUpHint ?? "Streaming opens in the provider’s app where supported. Availability depends on your plan.").font(.system(size:24)).foregroundStyle(.white.opacity(0.72)).lineSpacing(4)
                     }
                 }.frame(width:750,alignment:.leading).padding(52).background(Color.white.opacity(0.065),in:RoundedRectangle(cornerRadius:32))
             }

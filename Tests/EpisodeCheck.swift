@@ -702,6 +702,60 @@ final class EpisodeServer:URLProtocol {
             check(!child.folderTabs.contains{$0.key==Picks.key("movie")} && child.panel?.title=="Sort & filter","child library controls without picks")
             print("PASS library controls in Movies and TV Shows, folders, picks, child profile, sort and filter persistence")
         }
+        // A manual sort or filter starts a new browse. Exercise the remote,
+        // including the case where the old top poster becomes the last one.
+        for (index,kind) in [(films,"movie"),(shows,"show")] {
+            let server=PlexServer(name:"Test",id:UUID().uuidString,token:"picks",client:"fixture",base:folders.api.server.base)
+            let nav=Catalog(server,{fatalError()},{fatalError()})
+            scopes.append(nav.scope)
+            nav.sections=folders.sections
+            nav.openPage(index);try await settle(nav)
+            @MainActor func controls() {
+                if !nav.toolbar {for _ in 0...nav.screen.row {nav.move(.up)}}
+                if !nav.libraryControlsFocused {nav.move(.up)}
+                nav.select()
+                check(nav.panel?.title=="Sort & filter" && nav.panel?.cursor==0,"menu starts at top")
+            }
+            @MainActor func apply(_ label:String) {
+                let key=nav.screen.key
+                controls()
+                guard let i=nav.panel?.items.firstIndex(where:{$0.name==label}) else{fatalError(label)}
+                for _ in 0..<i {nav.move(.down)}
+                nav.select()
+                check(nav.panel==nil && nav.screen.key==key && nav.side==nil,"apply in the same folder")
+                if nav.screen.rails.isEmpty {
+                    check(nav.libraryControlsFocused && nav.prefs.string(forKey:nav.pageKey)==nil,"empty results keep controls and clear old focus")
+                    return
+                }
+                check(!nav.toolbar && nav.screen.row==0 && nav.screen.column==0 && nav.screen.preferred==0,"first result after "+label+" in "+kind)
+                check(nav.prefs.string(forKey:nav.pageKey)==nav.screen.selected?.id,"remember the new first poster")
+                if nav.screen.rails.count>1 {
+                    nav.move(.down)
+                    check(nav.screen.row==1 && nav.screen.column==0,"Down goes to first column in row two")
+                    nav.move(.up)
+                }
+            }
+            for tab in 0...1 {
+                if tab==1 {nav.move(.up);nav.move(.right)}
+                check(nav.toolbar && nav.selectedTab==tab && nav.screen.rails.count==3,"All and Main have three rows")
+                nav.move(.down)
+                let first=nav.screen.selected?.id
+                apply("Title Z to A")
+                check(nav.screen.rails.last?.titles.last?.id==first,"previous top poster is now last")
+                nav.move(.right);let selected=nav.screen.selected?.id
+                controls();nav.back();nav.move(.down);nav.move(.down)
+                check(!nav.toolbar && nav.screen.selected?.id==selected,"Back cancels without losing the poster")
+                apply("Unwatched")
+                nav.move(.right);apply("Newest year")
+                apply("Watched")
+                apply("In progress")
+                check(nav.screen.rails.isEmpty,"no progress in this fixture")
+                apply("All titles")
+                apply("Title A to Z")
+            }
+            nav.pauseWarmup()
+            print("PASS",kind,"Sort & filter starts at first poster, Down, empty results and cancel")
+        }
         for restricted in [false,true] {
             let during=make("home",24,restricted ? "restricted":"regular")
             var shell=SceneDetail(title:item(10),seasons:[item(13)])

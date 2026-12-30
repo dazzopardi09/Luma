@@ -28,7 +28,7 @@ extension Title {
 }
 enum Service:String,CaseIterable {
     case netflix,stan,prime="amazon-prime-video",binge,max,abc="abc-iview",sbs="sbs-on-demand"
-    case seven="7plus",nine="9now",ten="tenplay",paramount="paramount-plus"
+    case nine="9now",ten="tenplay",paramount="paramount-plus"
     var label:String {
         switch self {
         case .netflix:return "Netflix"
@@ -38,18 +38,26 @@ enum Service:String,CaseIterable {
         case .max:return "HBO Max"
         case .abc:return "ABC iview"
         case .sbs:return "SBS On Demand"
-        case .seven:return "7plus"
         case .nine:return "9Now"
         case .ten:return "10"
         case .paramount:return "Paramount+"
         }
+    }
+    var isCatchUp:Bool { self == .nine || self == .ten }
+    var catchUpStore:URL? {
+        let id:String
+        switch self {
+        case .nine:id="542088539"
+        case .ten:id="409289742"
+        default:return nil
+        }
+        return URL(string:"itms-apps://itunes.apple.com/au/app/id"+id)
     }
     // Only ask about supported, declared schemes. A handler says nothing
     // about the viewer’s account or which programmes can open directly.
     var appURL:URL? {
         let scheme:String
         switch self {
-        case .seven:scheme="com.swm.live"
         case .nine:scheme="ninenow"
         case .ten:scheme="tenplay"
         case .paramount:scheme="paramountplus"
@@ -76,8 +84,8 @@ enum Service:String,CaseIterable {
     // Plex-only choice, remove saved tabs or assume a paid subscription.
     static func initialTabs(_ ids:[String]?,detected:Set<Service>)->[String]? {
         guard ids != [],!detected.isEmpty else{return nil}
-        let base=ids ?? [Service.abc,.sbs].filter{detected.contains($0)}.map(\.rawValue)
-        let added=[Service.seven,.nine,.ten].filter{detected.contains($0) && !base.contains($0.rawValue)}
+        let base=ids?.filter{Service(rawValue:$0) != nil} ?? [Service.abc,.sbs].filter{detected.contains($0)}.map(\.rawValue)
+        let added=[Service.nine,.ten].filter{detected.contains($0) && !base.contains($0.rawValue)}
         return base + added.map(\.rawValue)
     }
     static func selected(_ ids:[String]?)->[Service] {
@@ -133,13 +141,12 @@ struct Offer {
         case .max:guard host=="play.max.com",path.hasPrefix("/movie/") || path.hasPrefix("/show/") else{return nil}
         case .abc:guard host=="iview.abc.net.au",path.hasPrefix("/show/") || path.hasPrefix("/video/") else{return nil}
         case .sbs:guard host=="www.sbs.com.au",path.hasPrefix("/ondemand/") else{return nil}
-        case .seven,.nine,.ten,.paramount:
+        case .nine,.ten,.paramount:
             guard path.range(of:"^/[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*/?$",options:.regularExpression) != nil else{return nil}
             let parts=path.split(separator:"/")
             let reserved:Set<String>=["account","accounts","login","logout","signin","signout","sign-in","sign-out","signup","register","settings","profile","activate","newpassword","subscribe","redirect","auth","help","support","privacy","terms","password","billing","manage","oauth","user","users","link","delete","reset"]
             guard !parts.contains(where:{reserved.contains($0.lowercased())}) else{return nil}
             switch s {
-            case .seven:guard host=="7plus.com.au",parts.count==1 else{return nil}
             case .nine:
                 guard host=="www.9now.com.au",parts.count==1 ||
                     (parts.count==3 && parts[1].hasPrefix("season-") && parts[2].hasPrefix("episode-")) else{return nil}
@@ -227,6 +234,39 @@ struct Discover {
     }
 }
 
+extension Offer {
+    // Construct title links only from the already validated provider path.
+    // 9Now needs its web host in the scheme, while 10 uses show as the host.
+    var catchUpTitle:URL? {
+        let path=web.path.trimmingCharacters(in:CharacterSet(charactersIn:"/"))
+        switch service {
+        case .nine:
+            return URL(string:"ninenow://www.9now.com.au/"+path)
+        case .ten:
+            guard path.range(of:"^show/[A-Za-z0-9_-]+/sh[A-Za-z0-9_-]+$",options:.regularExpression) != nil else{return nil}
+            return URL(string:"tenplay://"+path)
+        default:return nil
+        }
+    }
+    // A generic app launch loses the title. Only offer that as a separate choice.
+    @MainActor func openCatchUp(using open:(URL,Bool) async ->Bool) async throws ->Bool {
+        guard service.isCatchUp else{return false}
+        try Task.checkCancellation()
+        if let title=catchUpTitle,await open(title,false){return true}
+        var links=[web]
+        if service == .ten {
+            let path=web.path.trimmingCharacters(in:CharacterSet(charactersIn:"/"))
+            links=["10.com.au","10play.com.au"].compactMap{URL(string:"https://"+$0+"/"+path)}
+        }
+        for link in links {
+            try Task.checkCancellation()
+            if await open(link,true){return true}
+        }
+        try Task.checkCancellation()
+        return false
+    }
+}
+
 // Only resolve a public Stan listing after the viewer chooses Stan. Never use a
 // destination supplied in HTML. Construct the app link from matching numeric IDs.
 extension Offer {
@@ -238,7 +278,18 @@ extension Offer {
         guard fields.count==5,fields[3]=="/programs/"+fields[1],String(fields[1]).numericKey else{return nil}
         return URL(string:"https://play.stan.com.au/programs/"+fields[1])
     }
-    func resolved() async ->Offer {
+    // Discover can supply an arbitrary episode as the link for an entire series.
+    // For a series, only ask the broadcaster to open the programme page.
+    func resolved(forSeries:Bool=false) async ->Offer {
+        // 10's /show/<slug>/<id> is already a show page. Preserve the ID.
+        if service == .ten,web.pathComponents.count==4,
+           ["show","shows","movie","movies"].contains(web.pathComponents[1].lowercased()) {return self}
+        if service.isCatchUp,forSeries,web.pathComponents.count==4,let host=web.host,
+           let page=URL(string:"https://"+host+"/"+web.pathComponents[1]) {
+            var result=self
+            result.web=page
+            return result
+        }
         guard service == .stan,web.host=="www.stan.com.au" else{return self}
         let request=URLRequest(url:web,timeoutInterval:5)
         guard let (data,reply)=try? await PlexAPI.session.data(for:request),

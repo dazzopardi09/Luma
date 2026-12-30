@@ -8,6 +8,14 @@ struct WatchChoices {
     var cursor=0
     var fallback:Offer?
     var openManually:URL?
+    var storeUnavailable=false
+    var storeLink:URL? {storeUnavailable || openManually != nil ? nil:fallback?.service.catchUpStore}
+    var catchUpHint:String? {
+        guard let index=sourceIndex(cursor),offers.indices.contains(index-copies.count) else{return nil}
+        let service=offers[index-copies.count].service
+        guard service.isCatchUp else{return nil}
+        return "Opens in "+service.label+" on this Apple TV. Sign in there if asked."
+    }
     // Keep the first source selected. Insert Trailers immediately below it.
     var trailerIndex:Int {min(1,copies.count+offers.count)}
     var listIndex:Int? {title.online ? trailerIndex+1:nil}
@@ -18,6 +26,9 @@ struct WatchChoices {
     }
     var selection:String {
         if let fallback,openManually != nil {return "Open "+fallback.service.label+" to search. Back to sources"}
+        if let service=fallback?.service,service.isCatchUp {
+            return storeLink == nil ? "Back to sources":"View "+service.label+" in the App Store. Back to sources"
+        }
         if let fallback {return "Scan for "+fallback.service.label+". Back to sources"}
         if cursor==listIndex {return "My List"}
         guard let cursor=sourceIndex(cursor) else{return "Trailers"}

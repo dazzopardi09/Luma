@@ -2,7 +2,7 @@
 
 Search your Plex library and Australian streaming listings with one remote. Play your own films and shows in Luma, or open a title in the provider’s app where supported.
 
-**Public beta · Build 72 · tvOS 18+**
+**Public beta · Build 73 · tvOS 18+**
 
 [See it in action](#watch-luma-in-action) · [Set up with AI](#set-up-luma-with-ai) · [Check your setup](#what-you-need) · [Install Luma](docs/guide/INSTALL.md) · [Get the PDF](docs/guide/Luma-Installation-Guide.pdf)
 
@@ -55,7 +55,7 @@ You’ll handle Apple sign-in, pairing and Plex approval yourself. [See the full
 | Pick a title | Where it plays |
 | --- | --- |
 | **Your Plex library** | Watch in Luma. Browse six posters across, pause on a poster for its summary and choose **Playback Options** for sound and subtitles. |
-| **Streaming** | Search Plex and Australian Plex Discover listings together. Choose from 11 services including 7plus, 9Now, 10 and Paramount+. Sign in and watch in each provider’s own app. Links and availability vary. |
+| **Streaming** | Search Plex and Australian Plex Discover listings together. Choose from 10 services, including 9Now, 10 and Paramount+. Luma can open programme pages directly in 10 and 9Now. Sign in and watch in each provider’s own app. |
 | **[Sport and Plex Live TV](INSTALL.md#sports-and-iptv)** | Add shortcuts for Stan Sport, Kayo Sports or Foxtel. A compatible Dispatcharr tuner and guide already set up in Plex let you watch supported sports channels in Luma. |
 | **[Optional home theatre setup](INSTALL.md#shield-and-receiver)** | Hand eligible titles to Plex on an NVIDIA Shield via a compatible networked Denon receiver. Choose **Ask** or **Automatic**. |
 

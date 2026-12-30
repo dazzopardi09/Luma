@@ -116,9 +116,20 @@ extension Catalog {
     }
     func chooseSource(_ w:WatchChoices,open:@escaping @MainActor (Offer) async throws->Bool = {try await Catalog.launch($0)}) {
         if w.fallback != nil {
-            if let app=w.openManually {
-                watch?.openManually=nil
-                Task { await UIApplication.shared.open(app) }
+            if let store=w.storeLink {
+                run("Opening App Store"){
+                    let opened=await UIApplication.shared.open(store)
+                    try Task.checkCancellation()
+                    if opened {self.watch?.fallback=nil}
+                    else {self.watch?.storeUnavailable=true}
+                }
+            }else if let app=w.openManually {
+                run("Opening app"){
+                    let opened=await UIApplication.shared.open(app)
+                    try Task.checkCancellation()
+                    self.watch?.openManually=nil
+                    if opened {self.watch?.fallback=nil}
+                }
             }else{watch?.fallback=nil}
             return
         }
@@ -134,13 +145,14 @@ extension Catalog {
         guard w.offers.indices.contains(i) else{watch=nil;return}
         let source=w.offers[i]
         run("Opening "+source.service.label){
-            let offer=await source.resolved()
+            let offer=await source.resolved(forSeries:w.title.type=="show")
             try Task.checkCancellation()
             let opened=try await open(offer)
             try Task.checkCancellation()
             if !opened {
                 self.watch?.fallback=offer
-                if [.seven,.nine,.ten,.paramount].contains(offer.service),
+                self.watch?.storeUnavailable=false
+                if offer.service.isCatchUp || offer.service == .paramount,
                    let root=offer.service.appURL,UIApplication.shared.canOpenURL(root) {
                     self.watch?.openManually=root
                 }
@@ -149,6 +161,13 @@ extension Catalog {
     }
     static func launch(_ offer:Offer) async throws->Bool {
         let app=UIApplication.shared
+        if offer.service.isCatchUp {
+            return try await offer.openCatchUp { link,universal in
+                if universal {return await app.open(link,options:[.universalLinksOnly:true])}
+                guard app.canOpenURL(link) else{return false}
+                return await app.open(link)
+            }
+        }
         var opened=false
         if let link=offer.app,app.canOpenURL(link) {opened=await app.open(link)}
         try Task.checkCancellation()

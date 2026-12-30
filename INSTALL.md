@@ -139,7 +139,7 @@ The helper uses the Mac’s Python 3, OpenSSL and Xcode. It creates a new remote
 
 ## Optional features
 
-For combined results choose **Streaming → Search & services → Search Plex and streaming** or **Search → Include streaming via Plex Discover**. Streaming uses Australian Plex Discover listings and links for the services you choose. You can select 7plus, 9Now, 10 and Paramount+ alongside the other services. Luma can suggest some installed apps but cannot verify your subscriptions. Install and sign in to the provider apps separately. Search can include Discover titles outside your subscriptions. Listings are not a complete copy of your personal accounts. The destination app decides how Back returns to Luma.
+For combined results choose **Streaming → Search & services → Search Plex and streaming** or **Search → Include streaming via Plex Discover**. Streaming uses Australian Plex Discover listings and links for the services you choose. You can select 9Now, 10 and Paramount+ alongside the other services. Luma can suggest some installed apps but cannot verify your subscriptions. Install and sign in to the provider apps separately. Search can include Discover titles outside your subscriptions. Listings are not a complete copy of your personal accounts. The destination app decides how Back returns to Luma.
 
 Trakt is optional and requires a registered public client ID supplied by the builder. This project includes no owner's login, private app registration, receiver pairing, watch history, companion server or hosted signing service. A decoder or a silent audio format check does not enable HDMI bitstream passthrough.
 

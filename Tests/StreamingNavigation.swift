@@ -109,7 +109,7 @@ struct FixtureDiscover {
         for _ in 0..<(Service.allCases.count+4) {model.move(.right)}
         check(model.folderCursor==model.folderTabs.count && model.streams.active=="watchlist","overflow tabs reach action and clamp")
         model.select();model.move(.down);model.select()
-        for s in [Service.seven,.nine,.ten,.paramount] {
+        for s in [Service.nine,.ten,.paramount] {
             guard let at=model.panel?.items.firstIndex(where:{$0.name==s.label}) else {preconditionFailure("manual channel missing")}
             while model.panel!.cursor<at {model.move(.down)}
             model.select()
@@ -118,9 +118,9 @@ struct FixtureDiscover {
             check(model.panel?.cursor==at && model.preferred.contains(s),"switch on persists on "+s.label)
         }
         model.back();await model.streamTask?.value
-        check(model.folderTabs.suffix(5).map(\.label)==["7plus","9Now","10","Paramount+","Watchlist"],"expanded service tabs")
+        check(model.folderTabs.suffix(4).map(\.label)==["9Now","10","Paramount+","Watchlist"],"expanded service tabs")
         for _ in 0..<4 {model.move(.left)}
-        check(model.streams.active=="7plus" && !model.screen.catalog.isEmpty,"reach 7plus by remote")
+        check(model.streams.active=="sbs-on-demand" && !model.screen.catalog.isEmpty,"reach SBS by remote")
         for id in ["9now","tenplay","paramount-plus"] {
             model.move(.right);check(model.streams.active==id && !model.screen.catalog.isEmpty,"service tab "+id)
         }
@@ -130,7 +130,8 @@ struct FixtureDiscover {
         model.select()
         check(model.panel?.title=="Streaming","picker accessible from empty")
         model.back()
-        model.prefs.set(["netflix","stan"],forKey:key)
+        model.prefs.set(["netflix","removed","stan"],forKey:key)
+        check(model.preferred==[.netflix,.stan],"stale service cannot return through saved preferences")
         model.prefs.set("removed",forKey:model.scope+"streamTab")
         model.streams=StreamingTabs()
         model.loadStreaming { service in
@@ -173,6 +174,29 @@ struct FixtureDiscover {
         check(restricted.panel==nil && restricted.detectedApps.isEmpty,"no restricted service panel")
         restricted.loadStreaming(fetch:provider)
         check(restricted.streamTask==nil && !restricted.isStreaming && !restricted.entries.contains{$0.id=="streaming"},"restricted access remains disabled")
+        for (service,link,id) in [(Service.ten,"https://10.com.au/sample","409289742"),(.nine,"https://www.9now.com.au/sample","542088539")] {
+            let offer=Offer(["country":"AU","offerType":"free","platform":service.rawValue,"platformUrl":link])!
+            var choices=WatchChoices(title:first[0],copies:[],offers:[offer],notice:"")
+            check(choices.catchUpHint?.contains(service.label)==true && choices.storeLink==nil,"TV search guidance for "+service.label)
+            choices.move(.down)
+            check(choices.catchUpHint==nil,"hide provider hint on Trailers")
+            choices.move(.up)
+            choices.fallback=offer
+            choices.openManually=service.appURL
+            check(choices.storeLink==nil && choices.selection.contains("to search"),"manual launch only by explicit choice")
+            model.watch=choices
+            model.back()
+            check(model.watch?.selection==service.label && model.watch?.openManually==nil,"Back exits without launching Home")
+            choices.openManually=nil
+            check(choices.storeLink?.absoluteString=="itms-apps://itunes.apple.com/au/app/id"+id && !choices.selection.contains("Scan"),"TV store without a phone code for "+service.label)
+            choices.storeUnavailable=true
+            choices.move(.down)
+            check(choices.storeLink==nil && choices.selection=="Back to sources" && choices.cursor==0,"no dead end when Store is unavailable")
+            model.watch=choices
+            model.back()
+            check(model.watch?.fallback==nil && model.watch?.selection==service.label,"Back restores the same source")
+            model.watch=nil
+        }
         model.pauseWarmup()
         print("PASS",checks,"Streaming tab, navigation, service failure and recovery checks")
     }
