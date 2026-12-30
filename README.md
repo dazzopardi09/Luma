@@ -3,11 +3,39 @@
 Search your Plex library and Australian streaming listings with one remote. Play your own films and shows in Luma, or open a title in the provider’s app where supported.
 
 **Public beta · Build 71 · tvOS 18+**
-[Check your setup](#what-you-need) · [Install Luma](docs/guide/INSTALL.md) · [Get the PDF](docs/guide/Luma-Installation-Guide.pdf)
+[Set up with AI](#set-up-luma-with-ai) · [Check your setup](#what-you-need) · [Install Luma](docs/guide/INSTALL.md) · [Get the PDF](docs/guide/Luma-Installation-Guide.pdf)
 
 ![Luma Home with six portrait posters, Continue Watching and Recently Added](docs/guide/images/01-home.jpg)
 
 *Illustration with fictional titles and AI-generated artwork.*
+
+## Set up Luma with AI
+
+On your **Mac**, open a coding assistant that can work with files and run commands, such as Codex or Claude Code. Turn on your Apple TV, connect it to the same home network and keep the remote handy. Copy the whole box below into the assistant.
+
+```text
+Please install Luma on my Apple TV. I’m new to Xcode. Do the work you can
+on this Mac. When I need to do something, give me one step at a time,
+tell me exactly where to click and wait for me.
+
+Use https://github.com/dazzopardi09/Luma.git over HTTPS. Check my Mac,
+free space and Xcode first. Show me where you’ll save the project.
+Use a new folder unless I already have the right copy. Read AI-INSTALL.md
+and INSTALL.md there and follow the installation steps. Check the build
+scripts first and stop if a download fails verification.
+
+Confirm which Apple TV is mine. Ask before registering, signing or installing
+the app. I’ll enter passwords and codes directly in Apple and Plex.
+Never ask for them in chat. Don’t spend money, delete anything, change my
+Plex server or enable background tasks without asking.
+
+Check that Luma actually opens on the TV. Help me link my Plex library,
+pick the services I use and try pause and resume on a title I choose.
+Explain the seven-day limit for free signing and offer optional renewal.
+Finish by telling me what worked and what still needs my input.
+```
+
+You’ll handle Apple sign-in, pairing and Plex approval yourself. [See the full assistant instructions](AI-INSTALL.md) or [follow the pictures instead](docs/guide/INSTALL.md).
 
 ## What you need
 
@@ -32,7 +60,7 @@ For a compatible TrueHD Atmos or DTS:X soundtrack, the Shield plays **both pictu
 
 1. In Xcode, choose **Clone Git Repository** and paste `https://github.com/dazzopardi09/Luma.git`.
 2. Pair your Apple TV, select your team in **Signing & Capabilities**, choose your TV as the destination and press **Run**.
-3. Choose **Link Plex**, approve the code at [plex.tv/link](https://plex.tv/link) and select your local server. Pick **Services and sound** to set up your lounge room.
+3. Choose **Link Plex**, approve the code at [plex.tv/link](https://plex.tv/link) and select your local server. Pick **Services and sound** to choose services and speakers.
 
 [Setup walkthrough (1 min 41 s)](docs/Luma-Setup.mp4) · [Chapters and credits](docs/VIDEO.md) · [Captions](docs/Luma-Setup.srt)
 
