@@ -3,11 +3,18 @@
 Search your Plex library and Australian streaming listings with one remote. Play your own films and shows in Luma, or open a title in the provider’s app where supported.
 
 **Public beta · Build 71 · tvOS 18+**
-[Set up with AI](#set-up-luma-with-ai) · [Check your setup](#what-you-need) · [Install Luma](docs/guide/INSTALL.md) · [Get the PDF](docs/guide/Luma-Installation-Guide.pdf)
+
+[See it in action](#watch-luma-in-action) · [Set up with AI](#set-up-luma-with-ai) · [Check your setup](#what-you-need) · [Install Luma](docs/guide/INSTALL.md) · [Get the PDF](docs/guide/Luma-Installation-Guide.pdf)
 
 ![Luma Home with six portrait posters, Continue Watching and Recently Added](docs/guide/images/01-home.jpg)
 
 *Illustration with fictional titles and AI-generated artwork.*
+
+## Watch Luma in action
+
+[Watch the explainer (2 min 11 s)](docs/media/Luma-Explainer.mp4) · [English captions](docs/media/Luma-Explainer.srt) · [Credits](docs/media/CREDITS.md)
+
+Music is [“Luminance” by Scott Buckley](https://www.scottbuckley.com.au/library/luminance/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), cut to length and mixed under the AI voice from ElevenLabs. The illustrated film shows an earlier layout.
 
 ## Set up Luma with AI
 
