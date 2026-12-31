@@ -2,7 +2,7 @@
 
 Search your Plex library and Australian streaming listings with one remote. Play your own films and shows in Luma, or open a title in the provider’s app where supported.
 
-**Public beta · Build 86 · tvOS 18+**
+**Public beta · Build 87 · tvOS 18+**
 
 [See it in action](#watch-luma-in-action) · [Set up with AI](#set-up-luma-with-ai) · [Check your setup](#what-you-need) · [Install Luma](INSTALL.md) · [Set up Shield and Plex](INSTALL.md#shield-and-receiver) · [Get the PDF](docs/guide/Luma-Installation-Guide.pdf)
 
@@ -10,7 +10,13 @@ Search your Plex library and Australian streaming listings with one remote. Play
 
 *Illustration with fictional titles and AI-generated artwork.*
 
-## What’s new in build 86
+## What’s new in build 87
+
+- **One click to pause or resume.** During a film or episode, click the centre button (OK) with the controls hidden or the timeline showing. The timeline shows **Playing**, **Paused** or **Buffering**.
+- **Keep your place.** Buffered video resumes in the same player without a seek or reload. Press **Up** on the timeline to scrub, then **OK** to play from the preview or **Back** to cancel.
+- **Fewer interruptions.** If a download briefly drops out, Luma retries the missing part of the file up to twice. A prolonged outage can still interrupt playback.
+
+## Software updates
 
 Luma checks GitHub when you open it. See what changed and choose **Update now** or **Later** with your remote. You can check again in **Settings → Profile & AI → Software updates**.
 
@@ -111,7 +117,7 @@ For a compatible TrueHD Atmos or DTS:X soundtrack, the Shield plays **both pictu
 
 [Setup walkthrough (1 min 41 s)](docs/Luma-Setup.mp4) · [Chapters and credits](docs/VIDEO.md) · [Captions](docs/Luma-Setup.srt)
 
-The illustrated videos use an earlier layout. The build 71 guide still applies. In build 72, Sports now uses the full library width, giving programme titles more room. If GitHub opens a file page, choose **Download raw file** to watch the MP4.
+The videos and PDF show an earlier layout. Sports now uses the full library width. From build 87, use **OK** to pause or resume and **Up** on the timeline to scrub. See [Using the remote](#using-the-remote). If GitHub opens a file page, choose **Download raw file** to watch the MP4.
 
 **Free signing expires after seven days.** Run again in Xcode or enable the optional [automatic renewal helper](INSTALL.md#automatic-renewal) after your first successful install. It needs your Mac awake and signed in periodically, the TV reachable and Luma closed. Apple may ask you to sign in again.
 
@@ -120,6 +126,8 @@ The illustrated videos use an earlier layout. The build 71 guide still applies. 
 - Hold the centre button on a sidebar item to reorder or hide sections. Change services later in **Settings → Set up Luma (under Profile & AI)**.
 - Hold a Continue Watching poster and choose **Remove from Continue Watching** to hide it here or remove it for your Plex account. Restricted profiles can only hide it here. The file and watched status stay intact.
 - **Delete movie from disk** and **Delete episode from disk** are separate actions where Plex allows deletion. Confirming permanently removes the selected file from the server for everyone.
+- During a movie or episode, click **OK** (centre) to pause and click again to resume. **Play/Pause** does the same. The timeline shows **Playing**, **Paused** or **Buffering**.
+- Press **Up** on the timeline to scrub, then **OK** to play from the preview or **Back** to cancel. Press **Down** for controls. When a skip prompt is visible, **Up** uses that shortcut.
 - Luma can recover after a buffering pause. If sound or subtitles still drift, press Down and choose **More → Resync playback**.
 
 ## Help improve Luma

@@ -91,25 +91,6 @@ struct WindowSeek {
     }
 }
 
-// A request to play does not guarantee that AVPlayer has advanced.
-// Accept a little clock jitter, but never save a jump to the live HLS edge.
-struct ResumeCheck {
-    let anchor:Double
-    private(set) var first:Double?
-    func canPlayNow(local:Double,origin:Double,loaded:[Range<Double>])->Bool {
-        guard local.isFinite,local>=0,origin.isFinite,anchor.isFinite,
-              abs(local+origin-anchor)<0.6 else{return false}
-        return loaded.contains{$0.contains(local) && $0.upperBound.isFinite && $0.upperBound-local>=0.75}
-    }
-    mutating func advanced(to time:Double,after elapsed:Double)->Bool {
-        let delta=time-anchor
-        guard delta.isFinite,delta >= -0.6,delta<=max(0,elapsed)+1 else{return false}
-        // A seek can land a fraction ahead of the requested time. A single
-        // callback at that frame is still a stationary player.
-        guard let first else{first=time;return false}
-        return time-max(anchor,first)>=0.35
-    }
-}
 struct PlaybackOptions {
     static let forwardChoices=[10,15,30,60],backChoices=[5,10,15,30]
     let forward:Int,back:Int,autoNext:Bool

@@ -9,7 +9,7 @@ Luma is an independent Apple TV app for the Plex Media Server you already have. 
 
 **About the pictures.** The illustrations use a fictional library, account and server. Your titles and the order of detected apps will differ. Mint numbers show you where to look.
 
-**Checked on 30 December 2026** against Luma 1.0 (build 71). Menus in other apps can change.
+**Checked on 30 December 2026** against Luma 1.0 (build 71). The playback controls in section 16 below reflect build 87. The original PDF shows the earlier controls. Menus in other apps can change.
 
 ## Contents
 
@@ -528,8 +528,9 @@ A Trakt app that's still in development only works for its owner and up to 16 pe
 |---|---|
 | Press Play/Pause | Pause or play |
 | Click Right or Left | Skip forward 30 seconds or back 10 |
-| Press the centre button | Pause and open the timeline |
-| Slide sideways on the timeline | Find a spot. The centre button jumps there, Play/Pause plays from there and Back cancels |
+| Click the centre button (OK) on the timeline or with the controls hidden | Pause or resume. The timeline shows Playing, Paused or Buffering |
+| Press Up on the timeline or choose Seek in the controls | Start scrubbing. Slide sideways or use Left and Right. Press OK or Play/Pause to play from there, or Back to cancel |
+| Press Back on the timeline | Hide the timeline. Press Back with the controls hidden to leave playback |
 | Press Down | Show audio, subtitles, more and next episode |
 | Press Up when a skip button shows | Skip an intro or credits |
 

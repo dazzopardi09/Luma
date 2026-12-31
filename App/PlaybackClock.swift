@@ -1,6 +1,39 @@
 import Foundation
 import AVFoundation
 
+// A request to play does not guarantee that AVPlayer has advanced.
+// Accept a little clock jitter, but never save a jump to the live HLS edge.
+struct ResumeCheck {
+    let anchor:Double
+    private(set) var first:Double?
+    func canPlayNow(local:Double,origin:Double,loaded:[Range<Double>])->Bool {
+        guard local.isFinite,local>=0,origin.isFinite,anchor.isFinite,
+              abs(local+origin-anchor)<0.6 else{return false}
+        return loaded.contains{$0.contains(local) && $0.upperBound.isFinite && $0.upperBound>local}
+    }
+    // Take the fast path only at the current playhead. A normal toggle
+    // never seeks or swaps items, even when the buffer is temporarily dry.
+    @MainActor func playBuffered(_ player:AVPlayer,origin:Double)->Bool {
+        guard let item=player.currentItem,item.status == .readyToPlay,!item.isPlaybackBufferEmpty else{return false}
+        let ranges=item.loadedTimeRanges.compactMap { value -> Range<Double>? in
+            let span=value.timeRangeValue
+            let start=span.start.seconds,end=span.end.seconds
+            guard start.isFinite,end.isFinite,start<end else{return nil}
+            return start..<end
+        }
+        guard canPlayNow(local:item.currentTime().seconds,origin:origin,loaded:ranges) else{return false}
+        player.playImmediately(atRate:1)
+        return true
+    }
+    mutating func advanced(to time:Double,after elapsed:Double)->Bool {
+        let delta=time-anchor
+        guard delta.isFinite,delta >= -0.6,delta<=max(0,elapsed)+1 else{return false}
+        // A seek can land a fraction ahead of the requested time. A single
+        // callback at that frame is still a stationary player.
+        guard let first else{first=time;return false}
+        return time-max(anchor,first)>=0.04
+    }
+}
 // Wait for an actual mid-playback interruption, then realign once when
 // the player has buffered the same spot. Wall time qualifies the interruption
 // only. It is never added to a media timestamp or a stored timing preference.

@@ -134,7 +134,13 @@ import Foundation
         if d == .up || d == .down {
             if held>0 {return}
             if d == .up && scrub?.manual==true {return}
-            if d == .up {beginScrub();return}
+            if d == .up {
+                // Up from the button row focuses the live timeline without
+                // stopping playback. A further Up explicitly starts a preview.
+                if buttons && scrub==nil {buttons=false;selected=0;reveal()}
+                else {beginScrub()}
+                return
+            }
             if scrub != nil {cancelGesture()}
             buttons=true;selected=0;reveal();return
         }
@@ -146,7 +152,12 @@ import Foundation
     }
     var endActions:[String] {["Play again"]+(nextEpisode==nil ? []:["Next episode"])+(queue.count>1 ? ["Queue"]:[])}
     func select(){
-        guard !busy,!closed else{return}
+        guard !closed else{return}
+        if busy {
+            // Never convert a click during initial loading into a jump.
+            if destination != nil {playPause()}
+            return
+        }
         if var edit=tuningPanel {
             if edit.cursor==4 {
                 edit.draft.audio=0;edit.draft.caption=0;tuningPanel=edit;return
@@ -162,8 +173,9 @@ import Foundation
             else {queueMenu()}
             return
         }
-        if scrub != nil {commitSeek();return}
-        if !controls || !buttons {beginScrub();return}
+        // Only explicit movement can create a seek. An untouched preview
+        // is already frozen, so OK plays from the same frame.
+        if scrub != nil || !controls || !buttons {playPause();return}
         reveal()
         switch selected {
         case 0:toggle()

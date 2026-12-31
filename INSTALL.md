@@ -56,7 +56,7 @@ If cloning in Xcode fails, open [GitHub Desktop](https://desktop.github.com/), c
 
 ## 6. Try it with the remote
 
-Open **Movies**, select a poster and choose **Play**. Press **Play/Pause** twice to pause and resume. Press **Back** to leave playback. This can update your Plex history. From the Apple TV Home Screen, reopen Luma and check that your library comes back. You can quit Xcode after installation. Keep the machine hosting Plex and your files awake.
+Open **Movies**, select a poster and choose **Play**. Click the centre button (**OK**) to pause. Click it again to resume. **Play/Pause** works too. If the timeline is visible, press **Back** to hide it. With the controls hidden, press **Back** to leave playback. This can update your Plex history. Return to the Apple TV Home Screen, reopen Luma and check that your library comes back. You can quit Xcode after installation. Keep the machine hosting Plex and your files awake.
 
 Hold the centre button on a Continue Watching poster to find **Remove from Continue Watching**. You can hide it locally or remove it for your Plex account. Restricted profiles can only hide it locally. This keeps the file and watched status intact.
 

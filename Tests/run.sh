@@ -4,6 +4,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 source Scripts/environment.sh
 ulimit -c 0
+xcrun --sdk macosx clang -fobjc-arc -std=gnu17 -ICore -framework Foundation Tests/RangeCheck.m -o .build/tests/range-test
+.build/tests/range-test
 python3 -IB Tests/PlanHelperCheck.py
 python3 -IB Tests/UpdateCheck.py
 python3 -IB Tests/RenewalCheck.py

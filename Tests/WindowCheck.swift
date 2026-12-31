@@ -30,6 +30,38 @@ final class Window:@unchecked Sendable {
     }
 }
 @main struct WindowCheck {
+    // Use the same in-place resume as the tvOS session, with real local HLS
+    // and a non-zero media origin. No seeking or replacing the item.
+    @MainActor static func checkResume(_ player:AVPlayer,_ item:AVPlayerItem) async throws {
+        var latencies=[Int]()
+        for hold in [120,240,120,5000,120,240,120,240] {
+            player.pause()
+            let pause=item.currentTime().seconds
+            try await Task.sleep(for:.milliseconds(hold))
+            guard abs(item.currentTime().seconds-pause)<0.08 else{throw Failure.clock}
+            var check=ResumeCheck(anchor:pause+180)
+            let start=ProcessInfo.processInfo.systemUptime
+            guard check.playBuffered(player,origin:180) else{throw Failure.playback}
+            // AVFoundation may publish the new status asynchronously.
+            // Measure actual forward progress, not just a rate request.
+            var firstAdvance:Int?
+            while true {
+                let elapsed=ProcessInfo.processInfo.systemUptime-start
+                let t=item.currentTime().seconds
+                guard player.currentItem === item, player.isMuted,!player.isExternalPlaybackActive,
+                      t>=pause-0.08,t-pause<=elapsed+0.12 else{throw Failure.clock}
+                if t-pause>=1.0/24.0,firstAdvance==nil {firstAdvance=Int((elapsed*1000).rounded())}
+                if player.timeControlStatus == .playing,check.advanced(to:t+180,after:elapsed),let firstAdvance {
+                    latencies.append(firstAdvance)
+                    break
+                }
+                if elapsed>0.75 {throw Failure.slowResume(hold,t-pause,player.timeControlStatus.rawValue)}
+                try await Task.sleep(for:.milliseconds(5))
+            }
+            try await Task.sleep(for:.milliseconds(160))
+        }
+        print("PASS buffered resumes, no jump or item replacement, ms to advance 1/24 second:",latencies)
+    }
     @MainActor static func main() async throws {
         let source=URL(fileURLWithPath:CommandLine.arguments[1],isDirectory:true)
         let window=try Window(source)
@@ -47,16 +79,21 @@ final class Window:@unchecked Sendable {
         player.replaceCurrentItem(with:item)
         defer{clock.stop();player.pause();player.replaceCurrentItem(with:nil)}
         var started=false,lastProgress=ProcessInfo.processInfo.systemUptime
-        var stalls=0,waiting=false
+        var stalls=0,waiting=false,checked=false
         for _ in 0..<1300 {
             try await Task.sleep(for:.milliseconds(100))
             guard item.status != .failed,player.isMuted,!player.isExternalPlaybackActive else{throw Failure.playback}
             if !started,item.status == .readyToPlay {started=true;player.play()}
+            if !checked && current>3 && player.timeControlStatus == .playing {
+                try await checkResume(player,item)
+                checked=true
+                lastProgress=ProcessInfo.processInfo.systemUptime
+            }
             if current>1 && player.timeControlStatus == .waitingToPlayAtSpecifiedRate {
                 if !waiting {stalls+=1;waiting=true}
             }else{waiting=false}
             if current>prior+0.05 {lastProgress=ProcessInfo.processInfo.systemUptime;prior=current}
-            if ProcessInfo.processInfo.systemUptime-lastProgress>15 {print("Stuck at",current);throw Failure.stalled}
+            if ProcessInfo.processInfo.systemUptime-lastProgress>15 {throw Failure.noProgress(current,player.timeControlStatus.rawValue)}
             if !skipped && current>47 {
                 skipped=true
                 let goal=player.currentTime().seconds-5
@@ -65,12 +102,12 @@ final class Window:@unchecked Sendable {
                 prior=goal
             }
             if current>76 {
-                guard skipped,abs(item.currentTime().seconds-current)<0.2 else{throw Failure.clock}
+                guard checked,skipped,abs(item.currentTime().seconds-current)<0.2 else{throw Failure.clock}
                 guard clock.realignments==0 else{throw Failure.clock}
                 print("PASS rolling playlist, backward seek, source origin and 76s milestone. Waits after startup including seek:",stalls);return
             }
         }
         throw Failure.stalled
     }
-    enum Failure:Error{case url,playback,stalled,seek,clock}
+    enum Failure:Error{case url,playback,stalled,seek,clock,noProgress(Double,Int),slowResume(Int,Double,Int)}
 }
