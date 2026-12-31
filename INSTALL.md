@@ -138,11 +138,18 @@ Start with the Shield awake. Once that works, you can [pair it for automatic wak
 
 ### 2. Prepare the Shield and Plex
 
-1. Switch to the Shield input. If changing inputs puts it to sleep, open **Settings → Device Preferences → Display & Sound → Power control** and turn off **Sleep SHIELD when TV input changes**. Leave other HDMI controls as they are. [NVIDIA’s power setting](https://nvidia.custhelp.com/app/answers/detail/a_id/4891/kw/display%20manager)
-2. Under **Display & Sound → Advanced sound settings → Available formats**, start with **Auto** so the receiver can report the formats it supports.
-3. Update Plex on the Shield through Google Play. Open Plex and check the **account, server and active profile** match Luma. If the account is wrong, sign out of Plex on the Shield only. Choose **Sign In** and check the account on your phone at [plex.tv/link](https://plex.tv/link) before entering the TV code. Pick the correct profile. You don’t need to create or delete a profile.
-4. In the Shield’s **Plex app**, open **Settings → Advanced → Passthrough** and choose **HDMI** if offered. Enable **Allow Remote Control** if your version shows it. Luma uses [Plex Companion](https://support.plex.tv/articles/201812803-plex-companion-remote-control-issues/) to start playback.
-5. If Plex stops at **Who’s watching?** on wake, select the right profile first. Under **Settings → Experience**, **Sign in automatically** skips the picker and **bypasses that profile’s PIN**. Only enable it if everyone using this Shield should have that access. Otherwise open Plex and choose the profile yourself. [Plex’s Android TV settings](https://support.plex.tv/articles/settings-android-tv/)
+**On the Shield**
+
+1. Switch to the Shield input. Open **Settings → Device Preferences → Display & Sound → Power control**. There can be two **Sleep SHIELD** switches. If the Shield sleeps when you change inputs, turn off the one marked **When TV input changes from SHIELD**. Leave **When TV powers off** as you prefer. [NVIDIA’s power setting](https://nvidia.custhelp.com/app/answers/detail/a_id/4891/kw/display%20manager)
+2. Go back to **Display & Sound → Advanced sound settings**. Under **Surround Sound**, open **Select formats** (called **Available formats** on some versions). Start with **Auto** so the Shield uses the formats your receiver reports.
+
+**In the Plex app on the Shield**
+
+1. Update Plex on the Shield through Google Play. Open Plex and check the **account, server and active profile** match Luma. If the account is wrong, sign out of Plex on the Shield only. Choose **Sign In** and check the account on your phone at [plex.tv/link](https://plex.tv/link) before entering the TV code. Pick the correct profile. You don’t need to create or delete a profile.
+2. Open the left sidebar, select your profile picture at the top and choose **Settings**. In **Video & Audio**, set **Local Quality** to **Maximum**, turn **Allow Direct Play** on and leave **Force Direct Play** off for the first test.
+3. Scroll to the bottom of **Video & Audio**, past the music settings. Open **Passthrough** and choose **HDMI**. On versions with a different layout, look under **Advanced** instead.
+4. Return to **Settings → Advanced**. Turn on **Allow Remote Control** if shown. Luma uses [Plex Companion](https://support.plex.tv/articles/201812803-plex-companion-remote-control-issues/) to start playback.
+5. If Plex opens straight to the right library, skip this step. If it stops at **Who’s watching?**, select the right profile first. **Settings → My Account → Automatically Sign In** skips the picker and **bypasses that profile’s PIN**. Some versions call it **Experience → Sign in automatically**. Only enable it if everyone using this Shield should have that access. Otherwise open Plex and select your profile manually. [Plex’s Android TV settings](https://support.plex.tv/articles/settings-android-tv/)
 6. Play a known compatible title in Plex on the Shield. Select its TrueHD or DTS-HD soundtrack. Check for **Direct Play** on the Plex dashboard and check the receiver’s **input signal** for the actual audio format. Direct Play alone cannot verify HDMI audio. Stop playback, leave Plex open on that profile and switch back to the Apple TV input.
 
 ### 3. Set up Luma on Apple TV
