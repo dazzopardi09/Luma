@@ -1,6 +1,14 @@
 # Credits and licences
 
-These credits cover the Luma explainer, its poster and the illustrated installation guide. The [setup walkthrough](../VIDEO.md) has separate credits.
+These credits cover the Luma explainer, its poster and the illustrated installation guide. The [setup walkthrough](../VIDEO.md) has separate credits, and the short clips are covered next.
+
+## Short clips
+
+The five videos in [clips](clips/) are real screen recordings of Luma build 73 on Apple TV. The narrator is "Hannah", the same AI voice from ElevenLabs. They have no music.
+
+Film, show and sport titles, artwork and service names in the clips belong to their owners. They appear only because they were on screen in the app. Listings and prices were correct when recorded and can change.
+
+The sections below describe the explainer, its poster and the guide.
 
 ## Music
 

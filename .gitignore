@@ -48,6 +48,7 @@ __pycache__/
 *.mp4
 !/docs/Luma-Setup.mp4
 !/docs/media/Luma-Explainer.mp4
+!/docs/media/clips/Luma-*.mp4
 *.mkv
 *.token
 *.keystore

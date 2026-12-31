@@ -18,6 +18,16 @@ To update, pull the latest code and run Luma from Xcode again using the same App
 
 ## Watch Luma in action
 
+Five short screen recordings of Luma on Apple TV (build 73), with an AI voice from ElevenLabs:
+
+- [Find which app a film is on (12 s)](docs/media/clips/Luma-01-One-search.mp4)
+- [See if a show is free to watch (17 s)](docs/media/clips/Luma-02-Where-to-watch.mp4)
+- [Go straight to the episodes (14 s)](docs/media/clips/Luma-03-Episodes.mp4)
+- [Check what sport is on now (11 s)](docs/media/clips/Luma-04-Sport.mp4)
+- [Choose Apple TV or Shield for playback (13 s)](docs/media/clips/Luma-05-Playback.mp4)
+
+For the full tour:
+
 [Watch the explainer (2 min 11 s)](docs/media/Luma-Explainer.mp4) · [English captions](docs/media/Luma-Explainer.srt) · [Credits](docs/media/CREDITS.md)
 
 Music is [“Luminance” by Scott Buckley](https://www.scottbuckley.com.au/library/luminance/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), cut to length and mixed under the AI voice from ElevenLabs. The illustrated film shows an earlier layout.
