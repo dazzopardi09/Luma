@@ -168,6 +168,21 @@ private final class MockSport:URLProtocol {
         for title in ["Channel Off Air","No Game Today","Sendepause","Nessun evento in onda"] {
             check(SportShow(title:title,start:10,end:15).offAir,"placeholder "+title)
         }
+        for apps: [SportsApp] in [[], [.stan], [.stan, .kayo, .foxtel]] {
+            var config=SportsSettings();config.providers=Set(apps)
+            var offline=SportsBoard()
+            offline.configure(config,hasRecordings:true)
+            check(offline.recordingsSelected && !offline.recordEnabled && offline.area == .links,"read recordings without a tuner")
+            _=offline.move(.up)
+            check(offline.recordingsSelected && offline.move(.left),"first link is stable and can return to sidebar")
+            _=offline.move(.down)
+            check(offline.link==0 && !offline.recordSelected && !offline.recordingsSelected,"apps or manage below recordings")
+            _=offline.move(.up)
+            check(offline.recordingsSelected,"can return to recording shelf")
+            offline.configure(config)
+            _=offline.move(.up)
+            check(offline.link==0 && !offline.recordingsEnabled,"no recording links without library or DVR")
+        }
         check(board.move(.left),"sidebar")
         board.enter()
         check(board.selection.contains("LIVE: Match") && board.selection.contains("Select to watch"),"current VoiceOver")
@@ -181,6 +196,11 @@ private final class MockSport:URLProtocol {
         _=board.move(.left)
         check(board.area == .stations && board.station?.number=="8","recorder returns to same station")
         _=board.move(.right);_=board.move(.down)
+        check(board.recordingsSelected && board.selection=="Recordings" && board.selectedApp==nil,"finished recordings beside scheduler")
+        _=board.move(.up);check(board.recordSelected,"up returns to scheduler")
+        _=board.move(.down);_=board.move(.left)
+        check(board.area == .stations && board.station?.number=="8","recordings returns to same station")
+        _=board.move(.right);_=board.move(.down);_=board.move(.down)
         check(board.area == .links && board.linkTitle=="Stan Sport","handoff")
         _=board.move(.down);check(board.linkTitle=="Refresh guide","no other app")
         _=board.move(.left);_=board.move(.up);_=board.move(.up);_=board.move(.right);_=board.move(.right)
@@ -234,7 +254,13 @@ private final class MockSport:URLProtocol {
             check(SportsSettings.read(server,prefs:prefs)==settings,"persist choices")
             check(SportsSettings.read(child,prefs:prefs)==SportsSettings(),"no child room settings")
             var state=SportsBoard();state.configure(settings)
-            if mask>=8 {state.enter()}else{check(state.tabs.isEmpty,"app-only guide hidden")}
+            if mask>=8 {
+                state.enter()
+                check(state.recordSelected,"empty guide opens scheduler")
+                _=state.move(.down)
+                check(state.recordingsSelected,"recordings reachable without an active channel")
+                _=state.move(.down)
+            }else{check(state.tabs.isEmpty,"app-only guide hidden")}
             check(state.recordEnabled==(mask>=8),"record only with tuner")
             for app in enabled {
                 check(state.selectedApp==app && state.linkTitle==app.title,"dynamic link order")

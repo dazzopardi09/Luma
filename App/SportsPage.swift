@@ -18,6 +18,7 @@ extension Catalog {
             if !quick || sports.area != .stations {return}
         }
         if sports.area == .links {
+            if sports.recordingsSelected { openRecordings(); return }
             if sports.recordSelected { if !quick { openRecorder() }; return }
             guard let app=sports.selectedApp else{
                 if sports.refreshSelected {sportsRefresh+=1} else {setupSports(SportsSettings.read(api.server))}
@@ -113,10 +114,10 @@ struct SportsPage:View {
                     Label("Record & schedule",systemImage:"arrow.right")
                     Label(board.stars.contains(channel.id) ? "Hold Select to remove":"Hold Select to save",systemImage:"star")
                 }else if board.area == .links {
-                    Label(board.linkTitle,systemImage:board.recordSelected ? "record.circle":refreshSelected ? "arrow.clockwise":board.selectedApp==nil ? "slider.horizontal.3":"arrow.up.right")
+                    Label(board.linkTitle,systemImage:board.recordSelected ? "record.circle":board.recordingsSelected ? "rectangle.stack":refreshSelected ? "arrow.clockwise":board.selectedApp==nil ? "slider.horizontal.3":"arrow.up.right")
                 }else {
                     Label("Choose a filter",systemImage:"arrow.left.arrow.right")
-                    Label(board.rows.isEmpty ? "Sports app":"Browse channels",systemImage:"arrow.down")
+                    Label(board.rows.isEmpty ? "Record & schedule":"Browse channels",systemImage:"arrow.down")
                 }
                 Label(!board.guideEnabled || board.area == .filters ? "Back to menu":"Back to filters",systemImage:"chevron.backward")
             }.font(.system(size:23,weight:.medium)).foregroundStyle(.white.opacity(0.74))
@@ -198,7 +199,8 @@ struct SportsPage:View {
         .foregroundStyle(hot ? Color.ink:.white)
     }
     var services:some View {
-        VStack(alignment:.leading,spacing:12) {
+        let compact = board.guideEnabled && board.apps.count >= 3
+        return VStack(alignment:.leading,spacing:compact ? 8:12) {
             Text("MY SPORTS").tracking(2).font(.system(size:21,weight:.bold)).foregroundStyle(tint).frame(height:35)
             if board.recordEnabled {
                 let active = focused && board.area == .links && board.recordSelected
@@ -215,6 +217,7 @@ struct SportsPage:View {
                 .background(active ? Color.white:Color.white.opacity(0.09),in:RoundedRectangle(cornerRadius:17))
                 .foregroundStyle(active ? Color.ink:Color.white)
             }
+            if board.recordingsEnabled {action("Recordings","rectangle.stack",board.recordingsSelected)}
             ForEach(board.apps.indices,id:\.self){i in
                 let app=board.apps[i]
                 let hot=focused && board.area == .links && board.link==i
@@ -225,7 +228,7 @@ struct SportsPage:View {
                     }
                     Spacer()
                     Image(systemName:"arrow.up.right").font(.system(size:23,weight:.semibold))
-                }.padding(.horizontal,24).frame(width:376,height:92)
+                }.padding(.horizontal,24).frame(width:376,height:compact ? 82:92)
                 .background(hot ? Color.white:Color(red:0.08,green:0.26,blue:0.35),in:RoundedRectangle(cornerRadius:18))
                 .foregroundStyle(hot ? Color.ink:.white)
             }
@@ -234,7 +237,7 @@ struct SportsPage:View {
             if let note=model.feedback {
                 Text(note).font(.system(size:24,weight:.semibold))
                     .multilineTextAlignment(.center).lineLimit(3)
-                    .padding(14).frame(width:376)
+                    .padding(compact ? 6:14).frame(width:376)
                     .background(Color.ink,in:RoundedRectangle(cornerRadius:16))
                     .overlay(RoundedRectangle(cornerRadius:16).stroke(Color.amber,lineWidth:2))
             }
@@ -295,6 +298,42 @@ extension Catalog {
 
     private var recordingFolderKey: String { scope + "sport.lastRecordingLibrary" }
 
+    private func recordingPreference(_ plan: RecordingPlan) -> String {
+        scope + "sport.destination." + plan.airing.libraryType
+    }
+
+    private func openRecordings() {
+        guard isSports, !restricted, pending == nil, !savingRecording else { return }
+        run("Loading recordings") {
+            let shelf = try await self.api.recordingShelf()
+            try Task.checkCancellation()
+            guard self.isSports, !self.restricted else { return }
+            let rows = shelf.items.map { title -> Choice in
+                let name = title.type == "episode" && title.display != title.name
+                    ? title.display + " · " + title.name : title.name
+                var row = Choice(name, title.watched ? "checkmark.circle" : "play.rectangle") {
+                    self.show(title)
+                }
+                if let stamp = Int(title.serverAddedAt), stamp > 0 {
+                    let date = Date(timeIntervalSince1970: Double(stamp))
+                    let when = date.formatted(.dateTime.day().month(.abbreviated).hour().minute())
+                    row.name = when + " · " + name
+                }
+                return row
+            }
+            self.display("Recordings", rows.isEmpty ? [Choice("Close", "xmark") {}] : rows)
+            if shelf.libraries.isEmpty {
+                self.panel?.note = "In Plex, add a Movies library called Recordings or a TV Shows library called Recordings TV. You can also watch earlier recordings in the library you chose."
+            } else if rows.isEmpty {
+                self.panel?.note = self.sports.recordEnabled
+                    ? "No recordings yet. Choose Record & schedule and save to a Recordings library. Finished programmes appear here after Plex processes them."
+                    : "No recordings yet. Set up Plex Live TV in Manage sports to schedule a recording."
+            } else {
+                self.panel?.note = "Newest first. Select a recording to open it."
+            }
+        }
+    }
+
     func openRecorder() {
         guard isSports, sports.recordEnabled, !restricted else { return }
         let now = Int(Date().timeIntervalSince1970)
@@ -308,7 +347,7 @@ extension Catalog {
             choices.append(Choice("Browse seven-day guide", "calendar") { self.recordingDays(channel) })
         }
         choices.append(Choice("Scheduled sport", "clock") { self.showBookings() })
-        if let id = prefs.string(forKey: recordingFolderKey), let library = sections.first(where: { $0.id == id }) {
+        if let id = prefs.string(forKey: recordingFolderKey), let library = sections.first(where: { $0.id == id }), !library.isRecordingLibrary {
             choices.append(Choice("Recently added in "+library.title, "play.rectangle") { self.recordingLibrary(library) })
         }
         display(sports.station?.label ?? "Plex DVR", choices)
@@ -384,8 +423,9 @@ extension Catalog {
         recordingRequest("Checking recording options") { feed in
             let plan = try await feed.recordingPlan(for: airing, now: Int(Date().timeIntervalSince1970))
             try Task.checkCancellation()
-            let preferred = self.prefs.string(forKey: self.recordingFolderKey)
-            self.recordingOptions(plan, plan.libraries.first(where: { $0.id == preferred }) ?? plan.libraries[0], extra: 0)
+            let target = plan.destination(preferred: self.prefs.string(forKey: self.recordingPreference(plan)),
+                                          legacy: self.prefs.string(forKey: self.recordingFolderKey))
+            self.recordingOptions(plan, target, extra: 0)
         }
     }
 
@@ -431,9 +471,10 @@ extension Catalog {
             let booking = try await feed.record(plan, library: library, extra: extra)
             try Task.checkCancellation()
             self.prefs.set(library.id, forKey: self.recordingFolderKey)
+            self.prefs.set(library.preference, forKey: self.recordingPreference(plan))
             self.display(booking.label, [Choice("Done", "checkmark") {}])
             self.panel?.note = String(plan.airing.show.title.prefix(82))+"\n"+plan.airing.dateLabel+" · "+plan.airing.show.interval +
-                (extra == 0 ? "" : " + \(extra) min")+"\nAfter processing, watch in "+String(library.name.prefix(54))+"."
+                (extra == 0 ? "" : " + \(extra) min")+"\nAfter processing, watch in "+(library.dedicated ? "Sports → Recordings" : String(library.name.prefix(54)))+"."
         }
     }
 }

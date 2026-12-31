@@ -153,11 +153,15 @@ struct SportsBoard {
     var selectedApp:SportsApp? {apps.indices.contains(link) ? apps[link]:nil}
     var refreshSelected:Bool {guideEnabled && link==apps.count}
     var manageIndex:Int {apps.count+(guideEnabled ? 1:0)}
-    mutating func configure(_ settings:SportsSettings) {
+    private var hasRecordings = false
+    var recordingsEnabled: Bool { guideEnabled || hasRecordings }
+    private var firstLink: Int { recordEnabled ? -2 : (recordingsEnabled ? -1 : 0) }
+    mutating func configure(_ settings:SportsSettings, hasRecordings:Bool = false) {
         self=Self()
+        self.hasRecordings=hasRecordings
         apps=settings.apps;guideEnabled=settings.tuner != nil
         loading=guideEnabled
-        if !guideEnabled {area = .links}
+        if !guideEnabled {area = .links;link=firstLink}
     }
     var all=[SportChannel]()
     var stars=Set<String>()
@@ -183,8 +187,13 @@ struct SportsBoard {
     // The recorder sits above the existing app links. Right from a station
     // goes straight to it, leaving Select and Hold Select unchanged.
     var recordEnabled:Bool {guideEnabled}
-    var recordSelected:Bool {recordEnabled && link == -1}
-    var linkTitle:String {if recordSelected {return "Record & schedule"};return selectedApp?.title ?? (refreshSelected ? "Refresh guide":"Manage sports")}
+    var recordSelected:Bool {recordEnabled && link == -2}
+    var recordingsSelected:Bool {recordingsEnabled && link == -1}
+    var linkTitle:String {
+        if recordSelected {return "Record & schedule"}
+        if recordingsSelected {return "Recordings"}
+        return selectedApp?.title ?? (refreshSelected ? "Refresh guide":"Manage sports")
+    }
     var selection:String {
         switch area {
         case .links:return recordSelected ? linkTitle+(station.map{", "+$0.label} ?? ""):linkTitle
@@ -221,7 +230,7 @@ struct SportsBoard {
     }
     mutating func enter(){
         if !rows.isEmpty {area = .stations}
-        else {area = .links;link=0}
+        else {area = .links;link=firstLink}
     }
     // Return true only at the left boundary so Right never jumps into the sidebar.
     mutating func move(_ d:Direction)->Bool {
@@ -237,13 +246,13 @@ struct SportsBoard {
             if d == .left {return true}
             if d == .up {if index==0 {area = .filters}else{index-=1}}
             if d == .down {index=min(index+1,max(0,rows.count-1))}
-            if d == .right {area = .links;link=recordEnabled ? -1:0}
+            if d == .right {area = .links;link=firstLink}
         case .links:
             if d == .left && !guideEnabled {return true}
             if d == .left {area=rows.isEmpty ? .filters:.stations}
             if d == .right {return false}
             if d == .down {link=min(manageIndex,link+1)}
-            if d == .up {if recordSelected {area = .filters;link=0}else if link>0 || recordEnabled {link-=1}}
+            if d == .up {if recordSelected {area = .filters;link=0}else if link>firstLink {link-=1}}
         }
         return false
     }

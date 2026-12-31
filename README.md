@@ -2,20 +2,25 @@
 
 Search your Plex library and Australian streaming listings with one remote. Play your own films and shows in Luma, or open a title in the provider’s app where supported.
 
-**Public beta · Build 84 · tvOS 18+**
+**Public beta · Build 85 · tvOS 18+**
 
-[See it in action](#watch-luma-in-action) · [Set up with AI](#set-up-luma-with-ai) · [Check your setup](#what-you-need) · [Install Luma](INSTALL.md) · [Get the PDF](docs/guide/Luma-Installation-Guide.pdf)
+[See it in action](#watch-luma-in-action) · [Set up with AI](#set-up-luma-with-ai) · [Check your setup](#what-you-need) · [Install Luma](INSTALL.md) · [Set up Shield and Plex](INSTALL.md#shield-and-receiver) · [Get the PDF](docs/guide/Luma-Installation-Guide.pdf)
 
 ![Luma Home with six portrait posters, Continue Watching and Recently Added](docs/guide/images/01-home.jpg)
 
 *Illustration with fictional titles and AI-generated artwork.*
 
-## What’s new in build 84
+## What’s new in build 85
+
+- **[Sports → Recordings](INSTALL.md#record-a-sports-broadcast)** brings recorded matches and episodes together, newest first. You can still browse them after disconnecting the tuner.
+- **Separate Plex folders.** Luma prefers **Recordings** for films and **Recordings TV** for episodes. You can change the destination before confirming. Luma remembers each choice separately.
+
+## Also in Luma
 
 - **[Record live sport](INSTALL.md#record-a-sports-broadcast)** from the Plex guide. Schedule a single programme or record from now. Choose a library and allow extra time for a late finish. Plex DVR records even while Apple TV sleeps.
 - **Play back saved matches.** Luma now handles H.264 video and AAC audio in MPEG transport stream recordings, including when you resume partway through.
 - **[Ask Luma](INSTALL.md#ask-luma)** for something to watch. Type or dictate a request and give feedback on suggestions. Local picks work without an AI account. ChatGPT and Claude are optional.
-- **Set up a second player** from Settings under **Profile & AI → Set up Luma → Shield & receiver**. The guide, receiver settings and playback controls are in the same app.
+- **[Set up a second player](INSTALL.md#shield-and-receiver)** with the step-by-step guide to Shield power settings, Plex profiles, HDMI passthrough, receiver inputs and optional wake pairing.
 
 To update, pull the latest code and run Luma from Xcode again with the same Apple team and bundle identifier. Keep the existing app installed to preserve your settings. See [installation and updates](INSTALL.md) for current menu names. The illustrated PDF shows an earlier build.
 

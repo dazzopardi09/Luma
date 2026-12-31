@@ -18,8 +18,74 @@ enum RecordingIssue: Error, LocalizedError {
     }
 }
 
+// Plex requires separate library types for one-off films and episodes.
+// Match complete library names, never a path or an arbitrary title substring.
+extension Section {
+    // Keep the dedicated tabs, but leave DVR items out of normal browsing.
+    // A server with nothing but recordings still needs a useful All tab.
+    static func regularLibraries(_ sources: [Section]) -> [Section] {
+        let regular = sources.filter { !$0.isRecordingLibrary }
+        return regular.isEmpty ? sources : regular
+    }
+
+    var isRecordingLibrary: Bool {
+        let name = title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if name == "recordings" { return true }
+        return type == "show" ? ["recordings tv", "tv recordings"].contains(name)
+            : ["recordings movies", "movie recordings"].contains(name)
+    }
+}
+
 struct RecordingLibrary: Equatable {
     let id: String, location: String, name: String
+    var dedicated = false
+    var preference: String { id + "/" + location }
+}
+
+struct RecordingShelf {
+    let libraries: [Section]
+    let items: [Title]
+}
+
+extension PlexAPI {
+    // Finished recordings are ordinary Plex library items. Never tune a
+    // channel or rely on a still-connected DVR to browse them.
+    func recordingShelf() async throws -> RecordingShelf {
+        guard server.viewer == nil else { throw RecordingIssue.access }
+        let libraries = try await sections().filter(\.isRecordingLibrary)
+        var items = [Title](), seen = Set<String>()
+        for section in libraries {
+            let movie = section.type == "movie"
+            var offset = 0
+            var pageStarts = Set<String>()
+            repeat {
+                try Task.checkCancellation()
+                let box = try await container("/library/sections/"+section.id+"/all",
+                    ["sort":"addedAt:desc", "type":movie ? "1":"4"],
+                    headers:["X-Plex-Container-Start":String(offset), "X-Plex-Container-Size":"100"])
+                let rows = box.many("Metadata")
+                guard (box.s("librarySectionID").isEmpty || box.s("librarySectionID") == section.id),
+                      (box.s("offset").isEmpty || box.i("offset") == offset),
+                      !rows.isEmpty || box.i("totalSize") <= offset else { throw RecordingIssue.failed }
+                if let first = rows.first?.s("ratingKey"), !first.isEmpty,
+                   !pageStarts.insert(first).inserted { throw RecordingIssue.failed }
+                for var title in decoded(box, rows: rows) {
+                    guard title.type == (movie ? "movie":"episode"),
+                          title.library.isEmpty || title.library == section.id,
+                          seen.insert(title.id).inserted else { continue }
+                    title.library = section.id
+                    items.append(title)
+                }
+                offset += rows.count
+                if offset >= box.i("totalSize") { break }
+            } while true
+        }
+        items.sort {
+            let a = Int($0.serverAddedAt) ?? 0, b = Int($1.serverAddedAt) ?? 0
+            return a == b ? $0.id.localizedStandardCompare($1.id) == .orderedDescending : a > b
+        }
+        return RecordingShelf(libraries: libraries, items: items)
+    }
 }
 
 struct SportAiring: Equatable {
@@ -101,7 +167,8 @@ struct RecordingPlan {
             let folders = section.many("Location")
             for (index, folder) in folders.enumerated() where folder.s("id").numericKey {
                 let label = folders.count > 1 ? name + " · Folder \(index+1)" : name
-                targets.append(RecordingLibrary(id: id, location: folder.s("id"), name: label))
+                targets.append(RecordingLibrary(id: id, location: folder.s("id"), name: label,
+                    dedicated: Section(section)?.isRecordingLibrary == true))
             }
         }
         guard !targets.isEmpty else { throw RecordingIssue.destination }
@@ -109,6 +176,14 @@ struct RecordingPlan {
             targets.insert(targets.remove(at: index), at: 0)
         }
         libraries = targets
+    }
+
+    // A past ordinary library selection from older versions must not override
+    // a newly configured Recordings library. Honour subsequent explicit choices.
+    func destination(preferred: String?, legacy: String?) -> RecordingLibrary {
+        if let saved = libraries.first(where: { $0.preference == preferred }) { return saved }
+        if let dedicated = libraries.first(where: \.dedicated) { return dedicated }
+        return libraries.first(where: { $0.id == legacy }) ?? libraries[0]
     }
 
     static let extraMinutes = [0, 15, 30, 60]

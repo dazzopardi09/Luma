@@ -114,40 +114,76 @@ This build reads an existing enabled Dispatcharr HDHomeRun tuner with an XMLTV g
 
 Recording requires a [Plex Pass and configured DVR](https://support.plex.tv/articles/225877347-live-tv-dvr/), a compatible guide, permission to record and a writable Movies or TV Shows library. Use a channel you have the right to record. Leave the Plex server and tuner running with a free connection and sufficient disk space. The Mac and Apple TV can sleep if they are not hosting the server or tuner.
 
+**Keep recordings separate (optional).** In Plex Web, add a Movies library named **Recordings** and a TV Shows library named **Recordings TV**. Give each its own writable folder outside your existing film and series folders. Plex decides which library type a programme needs. For example, it may treat a match as a movie. Luma combines these two libraries under **Sports → Recordings**. These libraries get their own tabs under Movies and TV Shows. The All tab leaves them out when there are regular libraries of that type. Earlier recordings stay where you saved them.
+
 1. Open **Sports → Plex Live TV** and highlight a channel. Press **Right**, then **Select** on **Record & schedule**. Selecting the channel directly still plays it.
 2. Choose **Now**, **Next** or **Browse seven-day guide**. You can schedule only listed broadcasts for which Plex offers a single recording. Already aired footage cannot be recovered.
-3. Check **Save to** and **Extra time**. Plex chooses the library type from the guide entry, including Movies for some matches. Select another compatible library if available. Extra time can add 15, 30 or 60 minutes.
+3. Check **Save to** and **Extra time**. Plex chooses the library type from the guide entry, including Movies for some matches. Luma prefers a matching Recordings library and remembers the last confirmed destination separately for movies and episodes. Select another compatible library or folder if needed. Extra time can add 15, 30 or 60 minutes.
 4. Choose **Schedule once** or **Record from now**. Check **Scheduled sport** for the server’s status. If confirmation is missing, check Plex before retrying. Use Plex to manage or cancel a recording.
-5. When Plex finishes processing, open the chosen library in Luma or Plex. **Recently added in** shows the latest entries in your last recording library, including other additions.
+5. Once Plex finishes processing, open **Sports → Recordings**. From a channel, press **Right**, then **Down** and **Select**. Choose a title to see its playback options. If you saved to a different library, open that library in Luma or Plex instead. **Recently added in** under **Record & schedule** is a shortcut to recent additions in that other library.
 
 A confirmed schedule means Plex accepted the request. A changed guide, tuner conflict, disk space or source failure can affect it. The Stan, Kayo and Foxtel app shortcuts launch their own apps and cannot be recorded here.
 
 ## Shield and receiver
 
-Skip this if you only watch on Apple TV. For automatic handoff, both players need their own HDMI inputs on a compatible Denon AVR with network control on port 8080. Keep the devices on the same trusted LAN as Plex and use stable local IP addresses.
+This is optional. Choose a film or episode on Apple TV and let Plex on the NVIDIA Shield play **both picture and sound** through its own HDMI connection. Luma switches the receiver input. This leaves Apple TV’s own audio output unchanged.
 
-1. On the Shield, open Plex on the same profile as Luma. Enable remote control if Plex offers that setting. For unattended wake, Plex must resume that profile without a picker. Only enable automatic sign-in if everyone using the Shield should have that access.
-2. Check that Plex on the Shield can already Direct Play your file with HDMI passthrough. Stop playback. Leave Plex open and return to the Apple TV input. If the Shield sleeps when you change inputs, check its HDMI-CEC power settings. Leave Zone 2 off for handoff.
-3. Choose **Set up Luma → Shield & receiver**. Enter the Denon and Shield addresses from their network settings. Press Select on each input row to cycle through the inputs. Use the original names, even if you renamed them on the receiver. Choose **Check devices**. It reads status without playing anything or switching inputs.
-4. Confirm the Plex profile. Select the playback row to cycle **Ask**, **Automatic** and **Off**. Start with Ask. For automatic wake, follow the pairing step below before saving. Otherwise leave Plex open and idle on the Shield.
-5. Choose **Save room**. Play an eligible title from Luma and check the receiver’s input information. To change modes later use **Settings → Second player** under **Playback**. To remove the saved mapping and local wake key choose **Shield & receiver → Forget room**.
+Start with the Shield awake. Once that works, you can [pair it for automatic wake and launch](#optional-wake-and-launch).
 
-Only single-version movies and episodes with a compatible selected lossless track, matching subtitles and a clear language choice qualify. Choose the movie or episode directly in Luma. Autoplay inside an Apple TV playback queue stays on Apple TV. An ambiguous track may require confirmation. An unavailable or busy player can prevent handoff. **Playback Options → Play on** can override the destination for one title. The Shield runs Plex for both video and sound. Luma switches inputs before starting playback and can only verify the active Plex profile after playback starts. If the wrong profile appears, stop on the Shield and switch profiles there. Use its remote during playback. Luma checks Plex Direct Play and attempts to return the receiver after stopping. If a manual input change, profile mismatch or interruption ends monitoring, select the Apple TV input yourself.
+### 1. Connect both players
+
+1. Connect the Apple TV and Shield to **separate HDMI inputs** on a compatible networked Denon receiver. Connect the receiver’s HDMI output to the TV. Note the original input labels for each player, even if you renamed them. See [NVIDIA’s receiver setup](https://www.nvidia.com/en-us/shield/support/shield-tv/).
+2. Put both players, the receiver and Plex Media Server on the same trusted home network. Note the Denon address under **Setup → Network → Information** and the Shield address under **Settings → Device Preferences → About → Status**. Use the local IPv4 addresses. Reserving them in your router keeps them from changing.
+3. Luma needs Denon network control on port 8080. Keep the receiver on and Zone 2 off. On the [AVR-X3500H](https://manuals.denon.com/AVRX3500H/EU/en/HJWMSYmehwmguq.php), **Setup → Network → Network Control → Always On** also keeps the network available in standby and uses more standby power. Menu names vary by model.
+
+### 2. Prepare the Shield and Plex
+
+1. Switch to the Shield input. If changing inputs puts it to sleep, open **Settings → Device Preferences → Display & Sound → Power control** and turn off **Sleep SHIELD when TV input changes**. Leave other HDMI controls as they are. [NVIDIA’s power setting](https://nvidia.custhelp.com/app/answers/detail/a_id/4891/kw/display%20manager)
+2. Under **Display & Sound → Advanced sound settings → Available formats**, start with **Auto** so the receiver can report the formats it supports.
+3. Update Plex on the Shield through Google Play. Open Plex and check the **account, server and active profile** match Luma. If the account is wrong, sign out of Plex on the Shield only. Choose **Sign In** and check the account on your phone at [plex.tv/link](https://plex.tv/link) before entering the TV code. Pick the correct profile. You don’t need to create or delete a profile.
+4. In the Shield’s **Plex app**, open **Settings → Advanced → Passthrough** and choose **HDMI** if offered. Enable **Allow Remote Control** if your version shows it. Luma uses [Plex Companion](https://support.plex.tv/articles/201812803-plex-companion-remote-control-issues/) to start playback.
+5. If Plex stops at **Who’s watching?** on wake, select the right profile first. Under **Settings → Experience**, **Sign in automatically** skips the picker and **bypasses that profile’s PIN**. Only enable it if everyone using this Shield should have that access. Otherwise open Plex and choose the profile yourself. [Plex’s Android TV settings](https://support.plex.tv/articles/settings-android-tv/)
+6. Play a known compatible title in Plex on the Shield. Select its TrueHD or DTS-HD soundtrack. Check for **Direct Play** on the Plex dashboard and check the receiver’s **input signal** for the actual audio format. Direct Play alone cannot verify HDMI audio. Stop playback, leave Plex open on that profile and switch back to the Apple TV input.
+
+### 3. Set up Luma on Apple TV
+
+1. Use the Plex server owner’s account in Luma. Open **Settings**. Under **Profile & AI**, choose **Set up Luma → Shield & receiver**.
+2. Enter the **Denon IP address** and **Shield IP address**. Press Select on **Apple TV input** and **Shield input** to cycle through the original receiver labels. Match each to its HDMI cable.
+3. Choose **Check devices**. This reads status without playing anything or switching inputs. When **Playback** appears, select **Plex profile** until it matches the one open on the Shield.
+4. Select **Playback** to cycle through **Ask**, **Automatic** and **Off**. Start with **Ask** so you can choose the player for your first test. **Automatic** hands eligible titles over without the usual player prompt. **Off** keeps playback on Apple TV.
+5. Choose **Save room**. Leave Plex open on the Shield for this first test. Pairing for wake is a separate, optional step.
+
+### 4. Test a handoff
+
+1. In Luma, choose the same film or episode directly and press Play. With **Ask**, choose **Play on second player**. If **Confirm soundtrack** appears, check the language and track before selecting **Second player**.
+2. The receiver should switch to the Shield. Check the title, profile, picture, sound and receiver input signal. Use the Shield remote during playback. Stop the title to let Luma switch back. If monitoring ends early or you change inputs manually, select the Apple TV input yourself.
+3. To change the default later, open **Settings → Playback → Second player**. For one title use **Playback Options → Play on**, then **Apply**.
 
 ### Optional wake and launch
 
-Pair once while Xcode can still reach the Apple TV. Skip this if you prefer to open Plex on the Shield yourself.
+This lets Luma wake the Shield and open Plex. It does not require Android debugging. Have your Mac and the Shield remote handy. Xcode must still be able to reach the Apple TV.
 
-1. On the Playback step select **Pair for wake**. Note the Shield address and Luma App ID on screen. Leave this page open.
-2. On the Mac, in Finder, right-click the cloned Luma folder and choose **New Terminal at Folder** under Services. Run this command from that folder.
+1. Reopen **Shield & receiver**, choose **Check devices**, then **Pair for wake · Optional** on the Playback screen. If you see **Wake paired · Replace**, you already have a pairing. Leave it in place unless you intend to replace it.
+2. Leave **Wake the Shield** open. In Finder on the Mac, right-click your downloaded Luma project folder and choose **Services → New Terminal at Folder**. Run this command in that folder.
 
        python3 Scripts/pair_shield.py
 
-3. Type the Shield address, Apple TV name from Xcode and the displayed App ID. When prompted, switch to the Shield input. Enter the six characters shown on the Shield into Terminal. Keep the code private.
-4. Return to the Apple TV input and follow the Terminal prompt. In Luma choose **Import pairing** within 15 minutes, then **Save room**. If the screen closed, repeat Check devices and open Pair for wake. The Mac can now sleep unless it hosts your media.
-5. With both devices idle, try an eligible film from Luma. Check whether Plex opened on the right profile, the receiver switched and the film resumed correctly. Note the actual input format displayed on the receiver. Direct Play alone cannot prove what came over HDMI.
+3. In Terminal, enter the Shield address shown in Luma, the Apple TV name shown in Xcode and the **App ID** shown in Luma, in that order.
+4. When prompted, switch to the Shield input. Press Return on the Mac once you can see the Shield. Type the six characters shown on the Shield into Terminal and press Return. The characters stay hidden as you type. Keep the code private.
+5. Switch back to Luma on Apple TV. Press Return in Terminal to transfer the pairing. In Luma select **Import pairing** within 15 minutes, then **Save room** when you see **Pairing verified**. If the screen closed, repeat **Check devices** and reopen **Pair for wake**.
+6. Try the same title again with the Shield in standby. Check that it wakes and Plex opens on the right profile. The Mac can sleep unless it hosts your media.
 
-The helper uses the Mac’s Python 3, OpenSSL and Xcode. It creates a new remote identity in a temporary local folder, passes it to Luma over the paired developer connection and removes the local files on exit. Luma reads and removes the transfer file on import, checks the Shield certificate and saves the wake key in the device-only Keychain when you save the room. No helper keeps running. If pairing fails, leave Plex open or retry pairing with both devices awake.
+The helper uses Python 3, OpenSSL and Xcode. It removes its temporary files on exit. Luma checks the Shield certificate and saves the wake key in this Apple TV’s Keychain when you save the room. To remove just the key, choose **Remove wake pairing** after **Check devices**, then **Save room**. **Forget room** removes the input mapping and wake key. Plex stays signed in.
+
+### If the Shield does not play the title
+
+| What happens | What to check |
+| --- | --- |
+| Check devices stops at the receiver | Check the Denon address, network control, Zone 2 and the original Apple TV input. The receiver must be on that input. |
+| Luma cannot find the Shield | Check its address, wake it and leave Plex open and idle on the right profile. Check the sleep and remote control settings above. A busy player can prevent handoff. |
+| Plex opens on the wrong profile | Stop playback on the Shield. Luma can verify the active profile only after playback starts. Check the account and automatic sign-in on the Shield, then the saved Plex profile in Luma. |
+| Playback stays on Apple TV | Check that **Second player** is enabled. Use a single-version film or episode with one selected, compatible TrueHD, TrueHD Atmos, DTS-HD MA or DTS:X track. Match the selected soundtrack and subtitles in Plex and Luma. An unclear language choice can prevent handoff. Autoplay from the Apple TV queue stays on Apple TV. |
+| The receiver shows PCM | Try the same track directly in Plex on the Shield. Check HDMI passthrough, the receiver’s supported formats and whether Plex is converting the audio. |
 
 ## Ask Luma
 

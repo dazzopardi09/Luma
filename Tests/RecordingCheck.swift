@@ -11,6 +11,11 @@ private final class Fixture: URLProtocol {
         ["type":"show","key":"7","title":"TV Shows","Location":[["id":5]]],
         ["type":"show","key":"8","title":"Sport","Location":[["id":6]]]
     ] as [Object]]
+    static let withRecordings: Object = ["Directory":libraries.many("Directory") + [
+        ["type":"movie","key":"11","title":"Recordings","Location":[["id":22]]],
+        ["type":"show","key":"12","title":"Recordings TV","Location":[["id":23],["id":24]]],
+        ["type":"movie","key":"13","title":"My Recordings Archive","Location":[["id":25]]]
+    ]]
     static func template(_ kind:String="4", once:Bool=true)->Object {
         var c=URLComponents()
         c.queryItems=[
@@ -50,7 +55,23 @@ private final class Fixture: URLProtocol {
         case "/media/subscriptions/template":
             precondition(field("guid")==Self.guid)
             result=Self.template()
-        case "/library/sections":result=Self.libraries
+        case "/library/sections":result=mode.hasPrefix("shelf") ? Self.withRecordings : Self.libraries
+        case "/library/sections/11/all", "/library/sections/12/all":
+            let movie=url.path.contains("/11/")
+            let section=movie ? "11":"12"
+            let offset=Int(request.value(forHTTPHeaderField:"X-Plex-Container-Start")!)!
+            precondition(field("type")==String(movie ? 1:4) && field("sort")=="addedAt:desc")
+            precondition(request.value(forHTTPHeaderField:"X-Plex-Container-Size")=="100")
+            if mode=="shelfEmpty" {result=["size":0];break}
+            if mode=="shelfBad" { result=["totalSize":1,"offset":0,"Metadata":[]];break }
+            let item:Object=["ratingKey":movie ? 41:42,"type":movie ? "movie":"episode",
+                             "title":"Final","addedAt":movie ? 500:600]
+            let wrong:Object=["ratingKey":43,"type":"movie","title":"Wrong section","librarySectionID":"4"]
+            let invalid:Object=["ratingKey":44,"type":"show","title":"Show"]
+            let older:Object=["ratingKey":45,"type":"movie","title":"Earlier","addedAt":400]
+            let rows:[Object]=movie ? (offset==0 ? [item,wrong,invalid]:[older,item]):[item]
+            precondition(!movie || offset==0 || offset==3)
+            result=["totalSize":movie ? 5:1,"offset":offset,"librarySectionID":section,"Metadata":rows]
         case "/media/subscriptions/scheduled":
             var v=Self.video
             if mode=="wrong" {v["guid"]="other"}
@@ -103,6 +124,35 @@ private final class Fixture: URLProtocol {
         movies.shows=[movie]
         let film=try RecordingPlan(SportAiring(movies,movie,at:now)!,template:Fixture.template("1"),sections:Fixture.libraries)
         precondition(film.libraries.map(\.id)==["4"])
+        precondition(plan.destination(preferred:nil,legacy:"7").id=="7")
+        let tv=try RecordingPlan(airing,template:Fixture.template(),sections:Fixture.withRecordings)
+        let films=try RecordingPlan(SportAiring(movies,movie,at:now)!,template:Fixture.template("1"),sections:Fixture.withRecordings)
+        let auto=films.destination(preferred:nil,legacy:"4")
+        precondition(auto.id=="11" && auto.location=="22")
+        let tvAuto=tv.destination(preferred:nil,legacy:"7")
+        precondition(tvAuto.id=="12" && tvAuto.location=="23")
+        let target=tv.destination(preferred:"12/24",legacy:nil)
+        let fields=try tv.parameters(target,extra:15)
+        precondition(fields["targetLibrarySectionID"]=="12" && fields["targetSectionLocationID"]=="24")
+        precondition(tv.destination(preferred:"7/5",legacy:nil).id=="7")
+        precondition(tv.destination(preferred:"12/999",legacy:"7")==tvAuto)
+        precondition(films.destination(preferred:"12/24",legacy:nil)==auto)
+        let available=Fixture.withRecordings.many("Directory").compactMap(Section.init)
+        precondition(Section.regularLibraries(available).map(\.id)==["4","7","8","13"])
+        precondition(Section.regularLibraries(available.filter(\.isRecordingLibrary)).count==2)
+        let absent=try await feed.api.recordingShelf()
+        precondition(absent.libraries.isEmpty && absent.items.isEmpty)
+        Fixture.mode="shelfEmpty"
+        let empty=try await feed.api.recordingShelf()
+        precondition(empty.libraries.count==2 && empty.items.isEmpty)
+        Fixture.mode="shelfBad"
+        do {_=try await feed.api.recordingShelf();fatalError("bad page")} catch RecordingIssue.failed {}
+        Fixture.mode="shelf"
+        let recordings=try await feed.api.recordingShelf()
+        precondition(recordings.items.map(\.id)==["42","41","45"])
+        precondition(recordings.items.map(\.library)==["12","11","11"])
+        precondition(Fixture.postCount==0)
+        print("PASS recording libraries, legacy and explicit preferences, exact folder, empty state, paging and merged newest first")
         for (mode,expected,count) in [("changed",RecordingIssue.changed,0),("drm",.changed,0),("duplicate",.duplicate,0),
             ("denied",.access,1),("already",.duplicate,1),("dropped",.uncertain,1),("conflict",.conflict,1),("wrong",.uncertain,1)] {
             Fixture.mode=mode;Fixture.postCount=0
@@ -117,6 +167,7 @@ private final class Fixture: URLProtocol {
         let child=SportsFeed(api:PlexAPI(server,mock:URLSession(configuration:config)))
         do {_=try await child.record(plan,library:plan.libraries[0],extra:30);fatalError("restricted")}
         catch RecordingIssue.access {}
+        do {_=try await child.api.recordingShelf();fatalError("restricted list")} catch RecordingIssue.access {}
         precondition(Fixture.postCount==1)
         print("PASS DVR guide, movies, episodes, library, extra time, one-off only, changed airing, DRM, permission, duplicate, conflict, lost response, exact confirmation and child guard")
     }

@@ -315,7 +315,7 @@ import SwiftUI
         }
         if !force,whereTo.id==screen.key,!screen.rails.isEmpty {return}
         if whereTo.id=="sports" && !restricted {
-            sports.configure(SportsSettings.read(api.server))
+            sports.configure(SportsSettings.read(api.server), hasRecordings: sections.contains(where: \.isRecordingLibrary))
             sports.stars=Set(prefs.stringArray(forKey:scope+"sports.v1") ?? [])
             screen=Browse(key:"sports",heading:"Sports")
             return
@@ -1905,7 +1905,7 @@ extension Catalog {
             fetchSections(group,requested:requested){ owner,id,titles,batch in
                 if let titles {owner.library[id]=titles.map{item in var t=item;t.library=id;return t}}
                 var seen=Set<String>()
-                owner.library[group]=sources.flatMap{owner.library[$0.id] ?? []}
+                owner.library[group]=Section.regularLibraries(sources).flatMap{owner.library[$0.id] ?? []}
                     .filter{seen.insert($0.id).inserted}
                     .sorted{$0.display.localizedStandardCompare($1.display) == .orderedAscending}
                 guard owner.libraryKind==kind else{return}
@@ -2071,7 +2071,7 @@ extension Catalog {
         }
         choices.append(Choice("Save sports","checkmark.circle.fill"){
             draft.save(self.api.server)
-            self.sports.configure(draft)
+            self.sports.configure(draft, hasRecordings: self.sections.contains(where: \.isRecordingLibrary))
             self.sports.stars=Set(self.prefs.stringArray(forKey:self.scope+"sports.v1") ?? [])
             self.sportsRefresh+=1
             if self.trail.contains(where:{$0.title=="Set up Luma"}) {self.setup()} else {self.showFeedback("Sports saved")}
