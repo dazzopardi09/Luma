@@ -14,6 +14,7 @@ import Foundation
     var duration:Double{title.duration}
     let player=FakePlayer(),options=PlaybackOptions(.standard,"Luma42.fixture.")
     var controls=false,buttons=false,selected=0,busy=false,closed=false,ended=false,paused=false
+    var destination:Double?,queuedJump:Double?,quick=[Bool]()
     var position=25.0,scrub:SeekGesture?,commitTask:Task<Void,Never>?,hide:Task<Void,Never>?
     var seek:Double? {scrub?.target}
     var panel:SheetMenu?,queue=[Title](),countdown:Int?
@@ -30,7 +31,7 @@ import Foundation
     func resetCountdown(){countdown=nil}
     func jump(_ t:Title){jumps.append(t.id)}
     func reveal(){controls=true}
-    func seekTo(_ goal:Double){commits.append(goal);position=goal;if !paused {player.play()}}
+    func seekTo(_ goal:Double,quickSkip:Bool=false){quick.append(quickSkip);commits.append(goal);position=goal;if !paused {player.play()}}
     func track(_ kind:Int){tracks.append(kind)}
     func cancelResumeCheck(){}
     func resumePlayback(){player.play();report("playing")}
@@ -192,6 +193,32 @@ import Foundation
         pan(-38,-1885);let left=sample.target;precondition(left<right)
         pan(1420,13558);pan(0,13558);pan(.nan,1);precondition(sample.target==left)
         print("PASS clickpad edge jumps ignored, stale velocity rejected, deliberate reversal preserved")
+        let pending=Screening(t)
+        pending.busy=true;pending.destination=201;pending.player.pause()
+        pending.playPause();precondition(pending.paused && !pending.player.playing)
+        pending.playPause();precondition(!pending.paused && !pending.player.playing)
+        pending.playPause();precondition(pending.paused && pending.commits.isEmpty)
+        print("PASS last Play/Pause intent wins while a seek is in flight")
+        let clicks=Screening(t)
+        clicks.busy=true;clicks.move(.right);precondition(clicks.queuedJump==nil)
+        clicks.destination=120
+        clicks.move(.right);clicks.move(.right);clicks.move(.left)
+        clicks.move(.down);clicks.move(.right,held:1)
+        precondition(clicks.queuedJump==170 && clicks.commits.isEmpty && clicks.position==25)
+        clicks.back();precondition(clicks.queuedJump==nil && !clicks.closed)
+        clicks.move(.right);for _ in 1...3 {clicks.move(.left)}
+        precondition(clicks.queuedJump==nil)
+        clicks.destination=4;clicks.move(.left);precondition(clicks.queuedJump==0)
+        clicks.back();clicks.destination=598;clicks.move(.right);precondition(clicks.queuedJump==599)
+        print("PASS taps during loading accumulate without starting parallel seeks, respect bounds and cancel with Back")
+        let buffer=ResumeCheck(anchor:120)
+        precondition(buffer.canPlayNow(local:20,origin:100,loaded:[18..<20.75]))
+        precondition(!buffer.canPlayNow(local:20,origin:100,loaded:[18..<20.74,20.8..<24]))
+        precondition(!buffer.canPlayNow(local:20,origin:50,loaded:[18..<140]))
+        precondition(!buffer.canPlayNow(local:20,origin:100,loaded:[]))
+        precondition(!buffer.canPlayNow(local:.nan,origin:100,loaded:[18..<140]))
+        precondition(!buffer.canPlayNow(local:20,origin:100,loaded:[18..<Double.infinity]))
+        print("PASS buffered resume requires matching origin, playhead and continuous headroom")
         var check=ResumeCheck(anchor:120)
         precondition(!check.advanced(to:120,after:4))
         precondition(!check.advanced(to:220,after:0.5))
@@ -233,14 +260,15 @@ import Foundation
         precondition(s.commits==[30] && s.scrub==nil)
         s.move(.right);s.move(.right);s.move(.left)
         try? await Task.sleep(nanoseconds:570_000_000)
-        precondition(s.commits==[30,80])
+        precondition(s.commits==[30,80] && s.quick==[false,true])
         s.move(.left);s.back()
         try? await Task.sleep(nanoseconds:570_000_000)
         precondition(s.commits==[30,80])
         print("PASS automatic 30s forward and 10s back, coalescing and pending skip cancellation")
         s.paused=true;s.player.pause();s.select()
-        s.move(.left,held:19);precondition(s.seek==50)
-        s.move(.left,held:38);precondition(s.seek==0)
+        s.move(.left,held:19);precondition(s.seek==68)
+        s.move(.left,held:38);precondition(s.seek==38)
+        s.move(.left,held:39);s.move(.left,held:40);precondition(s.seek==0)
         s.slide(50000,1900,100);precondition(s.seek==599)
         s.slide(.nan,0,1);precondition(s.seek==599)
         s.back();precondition(!s.player.playing)
@@ -284,5 +312,38 @@ import Foundation
         precondition(SeekGesture.localTime(target:60,origin:40,loaded:ranges,seekable:ranges)==nil)
         precondition(SeekGesture.localTime(target:4,origin:40,loaded:ranges,seekable:ranges)==nil)
         print("PASS buffered local seek and out-of-window restart decisions")
+        let window=WindowSeek(target:55,origin:45,loaded:ranges,seekable:ranges)
+        precondition(window?.local==10 && window?.buffered==true)
+        let unbuffered=WindowSeek(target:55,origin:45,loaded:[],seekable:ranges)
+        precondition(unbuffered?.local==10 && unbuffered?.buffered==false)
+        for bad in [-1.0,44,46.25,59.5,62,.nan,.infinity] {
+            precondition(WindowSeek(target:bad,origin:45,loaded:[],seekable:ranges)==nil)
+        }
+        precondition(WindowSeek(target:55,origin:.nan,loaded:ranges,seekable:ranges)==nil)
+        precondition(WindowSeek(target:55,origin:45,loaded:ranges,seekable:[])==nil)
+        precondition(WindowSeek(target:55,origin:45,loaded:[],seekable:[1..<9,11..<25])==nil)
+        print("PASS current playlist seeks exclude holes, moving edges and invalid targets")
+        precondition(Double(SeekGesture.tapWindow)/1e9 > SeekGesture.holdThreshold)
+        let distances=(1...80).map{SeekGesture.stride(for:$0)}
+        precondition(distances==distances.sorted() && distances.first==2 && distances.last==30)
+        let hold=Screening(t)
+        hold.move(.right,held:1);hold.move(.right,held:2)
+        hold.finishHold(.left,false);precondition(hold.seek==29 && hold.commits.isEmpty)
+        hold.finishHold(.right,false);precondition(hold.commits==[29] && hold.quick==[true])
+        try? await Task.sleep(for:.milliseconds(360))
+        precondition(hold.commits==[29] && hold.player.playing)
+        hold.move(.left,held:1);hold.finishHold(.left,true)
+        precondition(hold.seek==nil && hold.player.playing && hold.commits==[29])
+        hold.move(.right,held:1);hold.move(.left,held:1)
+        hold.finishHold(.right,false);precondition(hold.seek==29)
+        hold.finishHold(.left,false);precondition(hold.commits==[29] && hold.player.playing)
+        hold.select();hold.move(.right,held:1);hold.finishHold(.right,false)
+        precondition(hold.scrub?.manual==true && hold.seek==31 && hold.commits==[29])
+        hold.back();precondition(hold.seek==nil && hold.player.playing && hold.position==29)
+        hold.playPause();hold.move(.left,held:1)
+        try? await Task.sleep(for:.milliseconds(390))
+        precondition(hold.commits==[29,27] && hold.paused && !hold.player.playing)
+        hold.finishHold(.left,false);precondition(hold.commits==[29,27])
+        print("PASS progressive hold, immediate release, reversal, cancel, manual Back and no-release fallback")
     }
 }

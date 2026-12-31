@@ -70,7 +70,10 @@ struct TraktStore {
 }
 
 struct Trakt {
-    static let clientID=Bundle.main.object(forInfoDictionaryKey:"LumaTraktClientID") as? String ?? ""
+    static var clientID:String {
+        let configured=Bundle.main.object(forInfoDictionaryKey:"LumaTraktClientID") as? String ?? ""
+        return configured.isEmpty ? (UserDefaults.standard.string(forKey:"Luma.traktClientID") ?? "") : configured
+    }
     var client=Self.clientID
     var session:URLSession=PlexAPI.session
     var configured:Bool {

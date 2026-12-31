@@ -120,6 +120,14 @@ final class EpisodeServer:URLProtocol {
             values=[Self.row(id)]
             if id==26 && mode=="replacedEpisode" {values[0]["guid"]="different"}
         }
+        if mode=="askComedy" && path=="/library/sections/5/all" {
+            values=(81...85).map{id in
+                var row=Self.pick(id)
+                row["Genre"]=[["tag":"Comedy"]];row["duration"]=id==84 ? 5400000:4890000
+                if id==85 {row["viewCount"]=1}
+                return row
+            }
+        }
         if mode=="stack" {
             if path=="10" {values[0]["Genre"]=[["tag":"Drama"]]}
             if path=="/library/sections/7/all" {values=[Self.pick(999,shows:true)]}
@@ -168,6 +176,73 @@ final class EpisodeServer:URLProtocol {
             else {m.screen.grid(tiles)}
             m.screen.jump(row:0,column:1)
             return m
+        }
+        do {
+            let settings=make("home",24,"settings")
+            settings.move(.left);settings.move(.left)
+            for _ in settings.entries {settings.move(.down)}
+            settings.select()
+            guard let menu=settings.panel else{fatalError("missing Settings")}
+            check(menu.groups.map(\.name)==["Profile & AI","Home & sidebar","Appearance","Playback","Library & server"],"settings groups")
+            check(menu.groups.flatMap{Array($0.rows)}==Array(menu.items.indices),"all rows covered once")
+            check(menu.cursor==0 && !menu.onGroups && menu.items[0].name=="Set up Luma" && menu.items[1].name=="AI providers","direct AI row")
+            check(menu.items.last?.name=="Sign out of Test","sign out last")
+            func row()->String {
+                guard let panel=settings.panel else{return "closed"}
+                return panel.items[panel.cursor].name
+            }
+            settings.move(.down);settings.select()
+            check(settings.panel?.title=="AI providers" && settings.panel?.items.contains{$0.name=="Claude"}==true && settings.pending==nil,"one step to providers")
+            settings.back()
+            check(row()=="AI providers" && settings.panel?.onGroups==false,"Back restores direct AI row")
+            settings.move(.left);settings.move(.up);settings.move(.right)
+            check(row()=="AI providers" && settings.panel?.onGroups==false,"boundary keeps selected item")
+            settings.move(.down);settings.select()
+            check(settings.panel?.title=="Recommendations","recommendations still reachable")
+            guard let shortcut=settings.panel?.items.firstIndex(where:{$0.name=="AI providers"}) else{fatalError("missing legacy path")}
+            settings.panel?.cursor=shortcut;settings.select();settings.back()
+            check(row()=="AI providers" && settings.panel?.title=="Recommendations","recommended shortcut keeps its own path")
+            settings.back()
+            check(row()=="Recommendations","return to original row")
+            settings.move(.left)
+            for n in menu.groups.indices {
+                if n>0 {settings.move(.down)}
+                check(settings.panel?.onGroups==true && settings.panel?.groupIndex==n,"group preview follows focus")
+                settings.select()
+                check(settings.panel?.onGroups==false && settings.panel?.groupIndex==n && settings.pending==nil,"OK enters group without changing options")
+                settings.move(.left)
+            }
+            settings.move(.down);settings.move(.right)
+            check(row()=="Pin or reorder libraries","group boundary and right")
+            for _ in menu.items {settings.move(.up)}
+            for i in menu.items.indices {
+                check(settings.panel?.cursor==i && row()==menu.items[i].name,"Down visits each setting")
+                if ["Navigation sounds","Poster summaries","Background","Title size","Hide episode spoilers"].contains(row()) {
+                    let original=settings.panel!.items[i].value
+                    settings.select()
+                    check(settings.panel?.cursor==i && settings.panel?.items[i].value != original,"toggle in place")
+                    settings.select()
+                    check(settings.panel?.cursor==i && settings.panel?.items[i].value==original,"toggle back in place")
+                }
+                if row()=="Playback controls" {
+                    settings.select();settings.move(.down);settings.select();settings.select()
+                    check(settings.panel?.title=="Playback controls" && settings.panel?.cursor==1,"return to skip back setting")
+                    settings.back();check(row()=="Playback controls","Back after interval change")
+                }
+                settings.move(.down)
+            }
+            check(settings.panel?.cursor==menu.items.count-1,"no overscroll")
+            settings.select();check(row()=="Cancel","sign-out stays protected")
+            settings.back();check(row()=="Sign out of Test","return from confirmation")
+            settings.back();check(settings.panel==nil && settings.pending==nil,"no stale settings stack")
+            let child=make("home",24,"restricted")
+            child.settings()
+            let visible=child.panel!.items.map(\.name)
+            check(child.panel?.groups.first?.name=="Profile" && visible.first=="Switch profile","restricted group")
+            check(Set(visible)==Set(["Switch profile","Edit sidebar","Home shelves","Navigation sounds","Poster summaries","Background","Title size","Hide episode spoilers","Playback controls","Languages & Subtitles","Pin or reorder libraries","Restore hidden Continue Watching items","Refresh all libraries"]),"restricted settings allowlist")
+            child.move(.left);child.back()
+            check(child.panel==nil,"Back from group list")
+            print("PASS grouped Settings, direct AI providers, focus, restrictions and Back")
         }
         @MainActor func settle(_ m:Catalog) async throws {
             for _ in 0..<400 {
@@ -942,6 +1017,7 @@ final class EpisodeServer:URLProtocol {
         stack.back();check(stack.detail==nil,"Back to underlying grid")
         print("PASS standalone episode → All Episodes → More like this → series and Back through all three pages")
         try await TraktCheck.run()
+        try await AskCheck.run(make("home",24,"picks"),comedy:make("home",24,"askComedy"),child:make("home",24,"restricted"))
         try await PicksCheck.run(make("home",24,"picks"),child:make("home",24,"restricted"))
         try await StreamingNavigation.run(make("home",24,"stream"),restricted:make("home",24,"restricted"))
         do {

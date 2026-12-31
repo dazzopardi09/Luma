@@ -44,6 +44,7 @@ struct SubtitleCue {
     @Published var position:Double
     @Published var busy=true
     @Published var destination:Double?
+    @Published var queuedJump:Double?
     @Published var paused=false
     @Published var controls=false
     @Published var selected=0
@@ -179,7 +180,7 @@ struct SubtitleCue {
                 let next=try restore(item)
                 self.report("stopped")
                 self.save()
-                self.spatialTrack=nil;self.info=next;self.sessionID=UUID();self.announced=false;self.destination=nil
+                self.spatialTrack=nil;self.info=next;self.sessionID=UUID();self.announced=false;self.destination=nil;self.queuedJump=nil
                 self.played=0;self.last=0;self.selected=0;self.paused=false
                 if switched {
                     self.queue=self.queue.filter{$0.parent==item.parent}
@@ -207,16 +208,48 @@ struct SubtitleCue {
         clock.cancelRecovery()
         resumeTask?.cancel();resumeTask=nil;resumeCheck=nil
     }
+    private func ranges(_ times:[NSValue])->[Range<Double>] {
+        times.compactMap{v in
+            let a=v.timeRangeValue.start.seconds,b=v.timeRangeValue.end.seconds
+            guard a.isFinite,b.isFinite,a<b else{return nil}
+            return a..<b
+        }
+    }
+    // Keep AVPlayer's normal buffering policy for startup and underflow.
+    // Only override it when our confirmed playhead is already in memory.
+    private func resumeBuffered(_ check:ResumeCheck)->Bool {
+        guard let item=player.currentItem,item.status == .readyToPlay,
+              !item.isPlaybackBufferEmpty,let source=stream?.source,
+              UIApplication.shared.applicationState == .active,
+              check.canPlayNow(local:item.currentTime().seconds,origin:source.origin,
+                               loaded:ranges(item.loadedTimeRanges)) else{return false}
+        player.playImmediately(atRate:1)
+        return true
+    }
     func resumePlayback(allowRetry:Bool=true){
         guard !closed,!busy,!ended,!paused,scrub==nil else{return}
         cancelResumeCheck()
         let check=ResumeCheck(anchor:position),token=generation
         resumeCheck=check;lastTick=Date()
         if issue==Self.retryMessage {issue=nil}
-        player.play()
+        let immediate=resumeBuffered(check)
+        if !immediate {player.play()}
         resumeTask=Task { [weak self] in
             do {
-                try await Task.sleep(for:.seconds(allowRetry ? 4:8))
+                let deadline=ContinuousClock.now.advanced(by:.seconds(allowRetry ? 4:8))
+                if !immediate {
+                    // Buffer reports can lag a resume after a seek. Stop at
+                    // the first successful start, including a natural one.
+                    for _ in 0..<10 {
+                        try await Task.sleep(for:.milliseconds(150))
+                        guard let self,!Task.isCancelled,self.generation==token,self.resumeCheck != nil,
+                              !self.closed,!self.paused,!self.ended,!self.busy,self.scrub==nil else{return}
+                        if self.player.timeControlStatus == .playing {break}
+                        if self.player.timeControlStatus == .waitingToPlayAtSpecifiedRate,
+                           self.resumeBuffered(check) {break}
+                    }
+                }
+                try await Task.sleep(until:deadline,clock:.continuous)
                 // A system overlay can temporarily take focus. Keep the check
                 // pending until we're active. Backgrounding closes the session
                 // and cancels this task, as do Pause and a replacement seek.
@@ -356,6 +389,14 @@ struct SubtitleCue {
             }
         }
     }
+    // A rolling playlist can lose a segment between inspecting the
+    // seekable range and AVPlayer fetching it. Reopen only an in-place
+    // jump. The replacement has openingItem set and cannot loop here.
+    private func retryWindowJump()->Bool {
+        guard !closed,busy,!openingItem,bufferedSeek != nil,let target=destination else{return false}
+        open(target)
+        return true
+    }
     func attach(_ url:URL,token:UUID,source:MediaSource,target:Double){
         openingItem=true
         let item=AVPlayerItem(url:url);item.preferredForwardBufferDuration=PlaybackClock.bufferSeconds
@@ -365,6 +406,7 @@ struct SubtitleCue {
             Task{@MainActor in
                 guard let self,self.generation==token else{return}
                 if item.status == .failed {
+                    if self.retryWindowJump(){return}
                     self.close(rendering ? "This output declined 7.1.4 playback. Reopen for standard audio." : "The Apple TV player could not open this track. Try another audio track.")
                 }
                 if item.status == .readyToPlay,self.openingItem,self.bufferedSeek==nil {
@@ -375,6 +417,7 @@ struct SubtitleCue {
         observer=NotificationCenter.default.addObserver(forName:AVPlayerItem.didPlayToEndTimeNotification,object:item,queue:.main){[weak self] _ in
             Task{@MainActor in
                 guard let self,self.generation==token else{return}
+                if self.retryWindowJump(){return}
                 if self.busy {self.close("The stream ended during a seek. Reopen the title to resume.");return}
                 if self.position+8<self.title.duration {self.close("The file ended early. Reopen it to resume.");return}
                 self.position=self.duration;self.report("stopped");self.announced=false
@@ -400,6 +443,16 @@ struct SubtitleCue {
         openingItem=false;position=target;floor=target
         if destination != nil {announced=true;last=played}
         busy=false;destination=nil;lastTick=Date()
+        // Land the first jump before consuming new taps. Keep the last
+        // confirmed time and pause intent through any playlist fallback.
+        if let queued=queuedJump {
+            queuedJump=nil
+            if abs(queued-target)>=0.1 {
+                retryingResume=false
+                seekTo(queued,quickSkip:true)
+                return
+            }
+        }
         if paused {
             updateSubtitle(target);reveal()
             if announced {report("paused")}
@@ -444,7 +497,7 @@ struct SubtitleCue {
     }
     func close(_ message:String?=nil){
         guard !closed else{return}
-        closed=true;queueTask?.cancel();report("stopped");save();stopStream();panel=nil
+        closed=true;queuedJump=nil;queueTask?.cancel();report("stopped");save();stopStream();panel=nil
         onClose?(muteTest || !announced ? 0:position,ended,message)
     }
     func reveal(){
@@ -489,41 +542,35 @@ struct SubtitleCue {
             self?.jump(next)
         }
     }
-    // Fast path only for buffered data. The on-device HLS window is much shorter
-    // than the original file, so other seeks restart at the preceding keyframe.
-    func seekTo(_ goal:Double){
+    func seekTo(_ goal:Double,quickSkip:Bool=false){
         guard !closed,!busy,goal.isFinite else{return}
         cancelResumeCheck()
         let target=SeekGesture.bound(goal,duration)
         destination=target
-        func ranges(_ times:[NSValue])->[Range<Double>]{
-            times.compactMap{v in
-                let a=v.timeRangeValue.start.seconds,b=v.timeRangeValue.end.seconds
-                guard a.isFinite,b.isFinite,a<b else{return nil}
-                return a..<b
-            }
-        }
         selected=0;buttons=false
-        guard let item=player.currentItem,let source=stream?.source,
-              let local=SeekGesture.localTime(target:target,origin:source.origin,
-                      loaded:ranges(item.loadedTimeRanges),seekable:ranges(item.seekableTimeRanges)) else{
+        guard let item=player.currentItem,item.status == .readyToPlay,let source=stream?.source,
+              let jump=WindowSeek(target:target,origin:source.origin,
+                                  loaded:ranges(item.loadedTimeRanges),seekable:ranges(item.seekableTimeRanges)) else{
             open(target);return
         }
         let origin=source.origin
         player.pause();hide?.cancel();busy=true;controls=false;subtitle=nil
         let stamp=UUID();bufferedSeek=stamp
         seekTimeout=Task{[weak self] in
-            do {try await Task.sleep(nanoseconds:2_500_000_000)}catch{return}
+            do {try await Task.sleep(for:.milliseconds(jump.buffered ? 2500:1200))}catch{return}
             guard let self,self.bufferedSeek==stamp else{return}
             self.open(target)
         }
-        player.seek(to:CMTime(seconds:local,preferredTimescale:600),toleranceBefore:.zero,toleranceAfter:.zero){[weak self] ok in
+        // Tap skips can land close to the target. Explicit scrubs and
+        // chapter jumps retain frame-accurate requests.
+        let tolerance=quickSkip ? CMTime(value:1,timescale:8):CMTime.zero
+        player.seek(to:CMTime(seconds:jump.local,preferredTimescale:600),toleranceBefore:tolerance,toleranceAfter:tolerance){[weak self] ok in
             Task{@MainActor in
                 guard let self,self.bufferedSeek==stamp,!self.closed else{return}
                 self.seekTimeout?.cancel();self.bufferedSeek=nil
                 let actual=self.player.currentTime().seconds
                 guard SeekGesture.landed(finished:ok,elapsed:actual,origin:origin,target:target) else{self.open(target);return}
-                self.ready(self.generation,at:target)
+                self.ready(self.generation,at:quickSkip ? max(0,actual+origin):target)
             }
         }
     }
@@ -658,11 +705,11 @@ struct Theatre:View {
         ZStack{
             Color.black
             FilmLayer(player:session.player).allowsHitTesting(false)
-            RemoteSurface(back:session.back,move:{session.move($0)},select:session.select,play:playKey,allowHold:!session.busy,repeatMove:{session.move($0,held:$1)},slide:dragTimeline){
+            RemoteSurface(back:session.back,move:{session.move($0)},select:session.select,play:playKey,allowHold:!session.busy,repeatMove:{session.move($0,held:$1)},slide:dragTimeline,holdEnded:session.finishHold){
                 ZStack{
                     Color.black.opacity(0.001)
                     let hasMenu=session.panel != nil || session.tuningPanel != nil || session.showingInfo
-                    if session.busy {VStack(spacing:29){ProgressView();Text(session.title.display).font(.system(size:39,weight:.semibold));Text(session.destination.map{"Jumping to "+DisplayTime.format($0)} ?? "Opening original file").font(.system(size:25))}}
+                    if session.busy {VStack(spacing:29){ProgressView();Text(session.title.display).font(.system(size:39,weight:.semibold));Text((session.queuedJump ?? session.destination).map{"Jumping to "+DisplayTime.format($0)} ?? "Opening original file").font(.system(size:25))}}
                     else if hasMenu {
                         // One sheet at a time. Leave a clear strip below it for
                         // dialogue, even between cues so controls stay still.

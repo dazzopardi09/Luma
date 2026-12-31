@@ -4,6 +4,7 @@
 #import "BurstTimeline.h"
 #import "HTTPRange.h"
 #include <libavcodec/avcodec.h>
+#include <libavcodec/bsf.h>
 #include <stdatomic.h>
 #include <math.h>
 #include <libavformat/avformat.h>
@@ -236,6 +237,7 @@ static void advance(atomic_int *mark,int index){
     Reader r={.cancel=&_cancelled};
     AVFormatContext *in=avformat_alloc_context(),*out=NULL;
     AVIOContext *io=NULL;
+    AVBSFContext *adts=NULL;
     AVPacket *pkt=av_packet_alloc();
     AVDictionary *opts=NULL;
     const int offset=MIN(1000,MAX(-1000,self.offsetMS));
@@ -317,6 +319,16 @@ static void advance(atomic_int *mark,int index){
     CHECK(ai>=0,@"No supported audio track.");
     AVStream *as=in->streams[ai]; AVCodecParameters *a0=as->codecpar;
     convert=!audioDirect(a0);
+    // Plex DVR transport streams carry ADTS-framed AAC. Supply the fMP4
+    // muxer with AudioSpecificConfig and raw AAC, keeping the audio intact.
+    BOOL transport=av_match_name("mpegts",in->iformat->name);
+    if(a0->codec_id==AV_CODEC_ID_AAC && transport){
+        const AVBitStreamFilter *filter=av_bsf_get_by_name("aac_adtstoasc");
+        CHECK(filter && av_bsf_alloc(filter,&adts)>=0,@"Recording audio filter unavailable.");
+        CHECK(avcodec_parameters_copy(adts->par_in,a0)>=0,@"Recording audio setup failed.");
+        adts->time_base_in=as->time_base;
+        CHECK(av_bsf_init(adts)>=0,@"Couldn’t read the recording’s AAC format.");
+    }
 #ifdef LUMA_FIXTURE
     fprintf(stderr,"Selected audio stream %d\n",ai);
 #endif
@@ -413,19 +425,24 @@ static void advance(atomic_int *mark,int index){
     av_dict_set(&opts,"hls_segment_type","fmp4",0);
     av_dict_set(&opts,"hls_segment_options","strict=-1",0);
     av_dict_set(&opts,"hls_time","3",0);
-    av_dict_set(&opts,"hls_list_size","18",0);
+    // Keep more complete segments on disk for a normal +30s skip.
+    // Leave the separate audio/video path and AVPlayer memory target alone.
+    av_dict_set(&opts,"hls_list_size",separate ? "18":"26",0);
     av_dict_set(&opts,"hls_flags","independent_segments+temp_file+delete_segments",0);
     av_dict_set(&opts,"hls_delete_threshold","3",0);
     CHECK(avformat_write_header(out,&opts)>=0,@"Couldn’t initialise playback.");
     CHECK(isfinite(start) && start>=0 && start<=INT32_MAX,@"Invalid resume time. Choose Play from start.");
-    if(start>1){
-        CHECK(self.duration==0 || start<self.duration,@"Saved time is past the end. Choose Play from start.");
+    if(start>1)CHECK(self.duration==0 || start<self.duration,@"Saved time is past the end. Choose Play from start.");
+    // An MPEG-TS seek can land between keyframes. Start the reader a GOP or
+    // two earlier, then let the existing player seek to the exact bookmark.
+    double readAt=transport ? MAX(0.0,start-5.0) : start;
+    if(readAt>1){
         int64_t target;
-        CHECK(!__builtin_add_overflow(epoch,(int64_t)(start*AV_TIME_BASE),&target),@"Invalid start time.");
+        CHECK(!__builtin_add_overflow(epoch,(int64_t)(readAt*AV_TIME_BASE),&target),@"Invalid start time.");
         CHECK(av_seek_frame(in,vi,av_rescale_q(target,AV_TIME_BASE_Q,vs->time_base),AVSEEK_FLAG_BACKWARD)>=0,@"Could not resume. Choose Play from start.");
     }
     // Keep the initial playlist clock relative to the movie, as on resume.
-    int64_t origin=start<=1 && epoch>0 ? epoch : AV_NOPTS_VALUE;
+    int64_t origin=readAt<=1 && (epoch>0 || transport) ? epoch : AV_NOPTS_VALUE;
     int lastCheck=-1,lastAudio=-1;
     unsigned audioFrames=0;
 #ifdef LUMA_FIXTURE
@@ -438,10 +455,14 @@ static void advance(atomic_int *mark,int index){
         }
         if(idx!=vi&&idx!=ai){av_packet_unref(pkt);continue;}
         AVStream *from=in->streams[idx];
-        if(origin==AV_NOPTS_VALUE && start>1){
+        if(origin==AV_NOPTS_VALUE && readAt>1){
             if(idx!=vi||!(pkt->flags&AV_PKT_FLAG_KEY)||pkt->pts==AV_NOPTS_VALUE){av_packet_unref(pkt);continue;}
-            origin=av_rescale_q(pkt->pts,vs->time_base,AV_TIME_BASE_Q);
-            // Shift packets by the raw PTS, but expose a file-relative bookmark.
+            // fMP4 offsets negative decode times. Retain the decoding lead
+            // when seeking TS with B-frames, so the bookmark remains exact.
+            int64_t anchor=pkt->pts;
+            if(transport && pkt->dts!=AV_NOPTS_VALUE && pkt->dts<anchor)anchor=pkt->dts;
+            origin=av_rescale_q(anchor,vs->time_base,AV_TIME_BASE_Q);
+            // Shift packets by the raw clock, but expose a file-relative bookmark.
             int64_t relative;
             CHECK(origin!=AV_NOPTS_VALUE && !__builtin_sub_overflow(origin,epoch,&relative),@"Invalid keyframe time.");
             self.origin=relative/(double)AV_TIME_BASE;
@@ -485,6 +506,11 @@ static void advance(atomic_int *mark,int index){
             CHECK(decode(&pc,pkt,out,as->time_base)>=0,@"The multichannel audio could not be decoded.");
             av_packet_unref(pkt);continue;
         }
+        if(idx==ai && adts){
+            // aac_adtstoasc produces one packet per input without buffering.
+            CHECK(av_bsf_send_packet(adts,pkt)>=0 && av_bsf_receive_packet(adts,pkt)>=0,
+                  @"Couldn’t unpack the recording’s AAC audio.");
+        }
         if(idx==vi&&profile7)CHECK(convertPicture(pkt,hdrOnly)>=0,@"Invalid Dolby metadata. Try the HDR10 base.");
         BOOL key=idx==vi&&(pkt->flags&AV_PKT_FLAG_KEY);
         pkt->stream_index=idx==vi?0:1;
@@ -506,9 +532,9 @@ static void advance(atomic_int *mark,int index){
             while(!atomic_load(&_cancelled)){
                 int64_t video=(int64_t)lastCheck-atomic_load(&_played);
                 int64_t audio=(int64_t)lastAudio-atomic_load(&_audioPlayed);
-                // Leave headroom below the 18-fragment rolling window even
+                // Leave headroom in the separate 18-fragment window even
                 // when the two tracks' boundaries do not line up.
-                if(!separate ? video<=6 : (video<14 && audio<14 && (video<=6 || audio<=6)))break;
+                if(!separate ? video<=12 : (video<14 && audio<14 && (video<=6 || audio<=6)))break;
                 usleep(60000);
             }
         }
@@ -522,6 +548,7 @@ static void advance(atomic_int *mark,int index){
     }
 done:
     if(mix)luma_spatial_drop(mix);
+    av_bsf_free(&adts);
     avcodec_free_context(&subdecoder);
     tlClose(&timeline);
     av_dict_free(&opts);av_packet_free(&pkt);

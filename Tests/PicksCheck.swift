@@ -50,6 +50,13 @@ enum PicksCheck {
         check(filmThumb.resumePoster==filmRow.s("thumb"),"movie cover independent of resume time")
         print("PASS 9 Continue Watching artwork checks")
         var movie=film(80)
+        var dated=film(83)
+        dated.name="An Example (2024)";dated.year="2024"
+        let qr=PickResult(titles:[dated,film(81)],summary:["Drama"])
+        check(PickResult.numberedLabel(dated,index:0)=="1    An Example  ·  2024","Recommended QR label has one year")
+        check(qr.advisorPrompt?.split(separator:"\n").dropFirst().first=="1 An Example 2024","Recommended QR payload has one year")
+        dated.year=""
+        check(PickResult.numberedLabel(dated,index:1)=="2    An Example (2024)","keep title when date metadata is missing")
         let empty=PickPreferences()
         var copy=movie;copy.id="998";copy.watched=false
         var pause=film(84);pause.offset=80;pause.lastWatched=Int(now)-86_400
@@ -130,6 +137,41 @@ enum PicksCheck {
         for _ in 0..<100 {if m.screen.catalog.count<14 {break};try await Task.sleep(nanoseconds:5_000_000)}
         check(!m.screen.catalog.contains{$0.id==picked.id},"dismissal refreshed without watch writes")
         check(m.screen.catalog.count==13,"one dismissal cannot erase other matches")
+        let vault=PlanVault(scope:m.scope.digest)
+        let priorAI=try vault.read()
+        let key=try ClaudeConnection("sk-ant-api"+"03-"+String(repeating:"y",count:36))
+        let account=PlanAccount(client:"provider",subject:"test",label:"Test",access:"mock",refresh:"mock",scopes:["chatgpt.tokens.use.direct","resource.invoke"])
+        try vault.write(PlanProfiles(home:.local,claude:key,accounts:[account],active:account.client))
+        m.options()
+        check(!m.panel!.items.contains{$0.name=="Ask Claude" || $0.name=="Ask ChatGPT"},"local Recommended hides direct actions")
+        func choose(_ name:String) {
+            guard let index=m.panel?.items.firstIndex(where:{$0.name==name}) else{fatalError("Missing "+name)}
+            m.panel?.cursor=index;m.select()
+        }
+        func providerRows()->[String] {m.panel!.items.map(\.name).filter{$0=="Ask Claude" || $0=="Ask ChatGPT"}}
+        choose("AI providers");choose("Primary  ·  Luma only");choose("ChatGPT")
+        choose("Secondary  ·  Off");choose("Claude");m.back()
+        check(providerRows()==["Ask ChatGPT","Ask Claude"],"Recommended refreshes when a primary and secondary are enabled")
+        check(m.panel!.items[m.panel!.cursor].name=="AI providers","Back retains AI providers focus")
+        m.select();choose("Primary  ·  ChatGPT");choose("Claude");m.back()
+        check(providerRows()==["Ask Claude","Ask ChatGPT"],"Recommended refreshes order after swapping roles")
+        m.select();choose("Secondary  ·  ChatGPT");choose("Off");m.back()
+        check(providerRows()==["Ask Claude"],"Recommended removes a disabled provider immediately")
+        m.back()
+        var asked=0
+        m.testClaudePick={input,n in
+            asked+=1
+            let body=try JSONSerialization.jsonObject(with:Data(input.utf8)) as! [String:Any]
+            check(Set(body.keys)==["genres","titles"] && n==8 && !input.contains(picked.name),"Recommended excludes hidden title and sends only genres and titles")
+            return PlanSuggestion(index:0,reason:"Short explanation")
+        }
+        m.options()
+        m.panel?.cursor=m.panel!.items.firstIndex{$0.name=="Ask Claude"}!
+        m.select()
+        check(asked==0 && m.panel?.title=="Ask Claude","no spend while browsing")
+        m.select();try await wait(m)
+        check(asked==1 && m.panel?.title=="Claude’s pick" && m.play==nil,"Recommended Claude pick without autoplay")
+        m.back();m.testClaudePick=nil;try vault.write(priorAI)
         m.options();m.select();m.select()
         let text=m.panel!.advisorPrompt!
         check(!text.contains("plex://") && !text.contains("10.0.") && !text.contains(film(80).name) && !text.contains(picked.name),"chat handoff excludes history, hidden, credentials and IDs")

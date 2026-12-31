@@ -28,11 +28,11 @@ for entry in filter(None, entries):
     meta, path = entry.split("\t", 1)
     mode, oid, stage = meta.split()
     require(mode in {"100644", "100755"} and stage == "0", "non-source entry " + path)
-    if path == "Renew Luma.command":
-        require(mode == "100755", "renewal command must be executable")
+    if path in {"Renew Luma.command", "Connect ChatGPT.command"}:
+        require(mode == "100755", "setup command must be executable")
     names.add(path)
 
-required = {".github/ISSUE_TEMPLATE/bug_report.md", ".github/ISSUE_TEMPLATE/feature_request.md",
+required = {"Connect ChatGPT.command", "Scripts/link_plan.py", ".github/ISSUE_TEMPLATE/bug_report.md", ".github/ISSUE_TEMPLATE/feature_request.md",
             "App/LibraryActions.swift", "Tests/LibraryActionsCheck.swift",
             ".gitignore", "README.md", "AI-INSTALL.md", "INSTALL.md", "CONTRIBUTING.md",
             "THIRD_PARTY.md", "LICENSE.md", "Info.plist", "build.sh", "fetch.py",
@@ -75,7 +75,9 @@ for name in sorted(names):
         require(not re.search(pattern, body), "private data pattern in " + name)
     if name.endswith(".md"):
         for link in re.findall(r"\]\(([^)#\s]+)(?:#[^)]*)?\)", body):
-            require(link.startswith("https://") or os.path.normpath(os.path.join(os.path.dirname(name), link)) in names, "broken link " + link)
+            target = os.path.normpath(os.path.join(os.path.dirname(name), link))
+            directory = link.endswith("/") and any(path.startswith(target + "/") for path in names)
+            require(link.startswith("https://") or target in names or directory, "broken link " + link)
     if name.endswith((".sh", ".command")):
         subprocess.run(["/bin/bash", "-n"], input=data, check=True)
 

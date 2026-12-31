@@ -176,6 +176,7 @@ struct Portal:View {
         do {
             blocked=false
             if let s=try Vault.load(){
+                RoomUpgrade.restore(s)
                 cached=true
                 // Gate a protected account before an offline connection, cancellation
                 // or timeout can reveal the unrestricted account and SMB screen.
@@ -264,6 +265,63 @@ struct Portal:View {
                 #endif
                 status="";code="";warning=error is PlexProblem ? error.localizedDescription:"Couldn’t link to Plex. Please request another code."
             }
+        }
+    }
+}
+
+// One-time upgrade for previously paired development installations. This is
+// opt-in through a paired Mac launch, never a URL, network or account import.
+// No passwords, pairing credentials or server tokens are accepted.
+private struct RoomUpgrade:Decodable {
+    let serverID:String
+    let room:HandoffRoom
+    let sports:SportsSettings
+    let taste:Data
+    let listCertificate:Data
+    let traktClientID:String
+    let created:Date
+
+    static func restore(_ server:PlexServer) {
+        let args=ProcessInfo.processInfo.arguments
+        guard server.viewer==nil,let n=args.firstIndex(of:"restoreRoom"),
+              args.indices.contains(n+1),let id=UUID(uuidString:args[n+1]),
+              let folder=FileManager.default.urls(for:.cachesDirectory,in:.userDomainMask).first else{return}
+        let input=folder.appendingPathComponent(id.uuidString+".plist")
+        let result=folder.appendingPathComponent(id.uuidString+".result")
+        let fm=FileManager.default
+        guard fm.fileExists(atPath:input.path) else{return}
+        defer {try? fm.removeItem(at:input)}
+        let prefs=UserDefaults.standard
+        guard let attrs=try? input.resourceValues(forKeys:[.isRegularFileKey,.isSymbolicLinkKey,.fileSizeKey]),
+              attrs.isRegularFile==true,attrs.isSymbolicLink != true,(attrs.fileSize ?? Int.max)<300000,
+              let bytes=try? Data(contentsOf:input),
+              let state=try? PropertyListDecoder().decode(Self.self,from:bytes),
+              abs(state.created.timeIntervalSinceNow)<600,
+              state.serverID==server.id,state.room.serverID==server.id,state.room.valid,state.room.selectBeforePlay==true,
+              let link=state.room.remoteLink,(try? ShieldCredential.stored(link)) != nil,
+              state.sports.tuner?.valid==true,
+              PickProfile.load(server,bytes:state.taste) != nil,
+              SecCertificateCreateWithData(nil,state.listCertificate as CFData) != nil,
+              Trakt(client:state.traktClientID).configured else{return}
+        let prefix="plex."+server.scope
+        guard !prefs.bool(forKey:prefix+".legacyImported") else{return}
+        let key=HandoffRoom.key(server)
+        if !prefs.bool(forKey:key+".removed"),prefs.object(forKey:key)==nil {
+            do {try state.room.save(for:server,prefs:prefs)} catch {return}
+        }
+        if prefs.object(forKey:SportsSettings.key(server))==nil {state.sports.save(server,prefs:prefs)}
+        prefs.set(state.taste,forKey:prefix+".taste")
+        prefs.set(state.listCertificate,forKey:prefix+".listCertificate")
+        prefs.set(state.traktClientID,forKey:"Luma.traktClientID")
+        if HandoffRoom.saved(for:server)?.remoteLink==link,
+           SportsSettings.read(server).tuner==state.sports.tuner,
+           SportsSettings.read(server).providers==state.sports.providers,
+           PickProfile.load(server) != nil,ListConnection.certificate(for:server)==state.listCertificate,
+           Trakt.clientID==state.traktClientID {
+            do {
+                try Data("restored".utf8).write(to:result,options:.atomic)
+                prefs.set(true,forKey:prefix+".legacyImported")
+            } catch {return}
         }
     }
 }

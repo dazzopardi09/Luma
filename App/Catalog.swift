@@ -4,8 +4,10 @@ import SwiftUI
     @Published var repair:RepairMenu?
     @Published var editingMatch=false
     @Published var savingRepair=false
+    @Published var savingRecording=false
     @Published var artworkRevision=[String:Int]()
     @Published var naming=false
+    @Published var claudeSetup:ClaudeSetup?
     @Published var switching=false
     @Published var managePeople=false
     @Published var spoilers=false
@@ -59,6 +61,13 @@ import SwiftUI
     @Published var sentToPlayer=false
     @Published var error:String?
     @Published var keyboard=false
+    @Published var ask:AskJourney?
+    @Published var askFocused=false
+    @Published private(set) var homePicker:HomePicker?
+    #if LOCAL_COMPANION_TEST
+    var testClaudePick:((String,Int)async throws->PlanSuggestion)?
+    var testPlanPick:((String,Int)async throws->PlanSuggestion)?
+    #endif
     @Published var watch:WatchChoices?
     @Published var synopsis:Synopsis?
     @Published private(set) var savingWatch=false
@@ -214,24 +223,26 @@ import SwiftUI
     // Every sidebar entry is at the root, even when the highlighted tab
     // differs from the page behind it. Child screens still own Back.
     var canExit:Bool {
-        guard sidebarEditor==nil,side != nil,detail==nil,panel==nil,pending==nil,error==nil else{return false}
+        guard ask==nil,sidebarEditor==nil,side != nil,detail==nil,panel==nil,pending==nil,error==nil else{return false}
         guard play==nil,watch==nil,synopsis==nil,trailers==nil,trailerPlayer==nil,
               sportPlayer==nil,sportsCode==nil,repair==nil else{return false}
-        return !keyboard && !naming && !switching && !editingMatch && !savingRepair && !savingWatch
+        return claudeSetup==nil && !keyboard && !naming && !switching && !editingMatch && !savingRepair && !savingWatch
     }
-    func run(_ message:String,_ body:@escaping ()async throws->Void) {
+    private var requestingPick=false
+    func run(_ message:String,requestingPick:Bool=false,_ body:@escaping ()async throws->Void) {
         cancel(startingNext:true);let token=serial;error=nil;pending=message
+        self.requestingPick=requestingPick
         work=Task {
             do{try await body()}
             catch {if serial==token && !Task.isCancelled { self.error=(error as? LibraryActionError)?.errorDescription ?? (error as? RepairIssue)?.errorDescription ?? (error as? WatchUpdateError)?.errorDescription ?? (error as? PlexProblem)?.localizedDescription ?? PlexProblem.unavailable.localizedDescription }}
             if serial==token {
-                pending=nil;work=nil
+                self.requestingPick=false;pending=nil;work=nil
                 if refreshQueued {refreshPosition()}else if posterReady {prefetch()}
             }
         }
     }
     func cancel(startingNext:Bool=false){
-        serial+=1;work?.cancel();work=nil;pending=nil
+        serial+=1;work?.cancel();work=nil;pending=nil;requestingPick=false
         if refreshQueued && !startingNext {refreshPosition()}
     }
     func remember() {
@@ -285,6 +296,7 @@ import SwiftUI
         }
     }
     func openPage(_ n:Int,force:Bool=false){
+        homePicker=nil
         letterOrigin=nil
         guard entries.indices.contains(n) else{return}
         let whereTo=entries[n]
@@ -322,7 +334,8 @@ import SwiftUI
         }
         if whereTo.id=="search" {
             screen=saved["search"] ?? Browse(key:"search",heading:"Search")
-            if screen.rails.isEmpty || force {toolbar=true;keyboard=true}
+            askFocused=false
+            if screen.rails.isEmpty || force {toolbar=true;keyboard=restricted}
             return
         }
         if !force,let old=saved[whereTo.id],!old.rails.isEmpty {
@@ -347,7 +360,7 @@ import SwiftUI
         keyboard=false
         guard !term.isEmpty else{return}
         if isStreaming {searchEverywhere(term);return}
-        originalSearch=term
+        askFocused=false;originalSearch=term
         let sources=sections.filter{searchFilter=="all" || searchFilter==$0.id}
         var page=Browse(key:"search",heading:"Search");page.query=term
         page.streamNotice=sources.isEmpty ? "":"Loading…"
@@ -363,7 +376,8 @@ import SwiftUI
             page=b;owner.saved["search"]=b
             if visible {
                 owner.screen=b
-                if empty && !b.rails.isEmpty && owner.side==nil && owner.panel==nil {owner.toolbar=false}
+                if empty && !b.rails.isEmpty && owner.side==nil && owner.panel==nil &&
+                    !owner.askFocused && owner.ask==nil {owner.toolbar=false}
             }
         }
     }
@@ -374,7 +388,7 @@ import SwiftUI
     private var listManual=false
     private var listOffline=false
     private var listKey:String {scope+"list.sync.v1"}
-    private var sharesList:Bool {!restricted && ListConnection.bundled != nil}
+    private var sharesList:Bool {!restricted && ListConnection.certificate(for:api.server) != nil}
     private func storeJournal(){
         if let data=try? JSONEncoder().encode(listJournal){prefs.set(data,forKey:listKey)}
     }
@@ -385,7 +399,7 @@ import SwiftUI
         syncList()
     }
     func syncList(){
-        guard sharesList,let cert=ListConnection.bundled else{return}
+        guard sharesList,let cert=ListConnection.certificate(for:api.server) else{return}
         if listTask != nil {listAgain=true;return}
         listTask=Task{[weak self] in
             guard let self else{return}
@@ -480,58 +494,87 @@ import SwiftUI
     }
     func display(_ title:String,_ choices:[Choice]){panel=SheetMenu(title:title,items:choices)}
     func settings(){
-        var settings = [
-            Choice("Refresh all libraries","arrow.clockwise"){self.batches=[:];self.library=[:];self.saved=[:];self.streamTask?.cancel();self.streams=StreamingTabs();self.home()},
-            Choice("Languages & Subtitles","globe"){self.languages()},
-            Choice("Playback controls","play.rectangle"){self.playbackSettings()},
-            Choice("Navigation sounds   ·   "+(navigationSounds ? "On":"Off"),navigationSounds ? "speaker.wave.2":"speaker.slash"){
+        let build=Bundle.main.object(forInfoDictionaryKey:"CFBundleVersion") as? String
+        var menu=SheetMenu(title:build.map{"Settings   ·   Luma "+$0} ?? "Settings",items:[])
+        menu.settingsBuild=build
+        var profile=[Choice]()
+        if !restricted {
+            profile.append(Choice("Set up Luma","slider.horizontal.3"){self.setup()})
+            profile.append(Choice("AI providers","sparkles"){self.aiSettings()})
+            profile.append(Choice("Recommendations","heart"){self.pickSettings()})
+        }
+        profile.append(Choice(restricted ? "Switch profile":"Family profiles","person.2.fill"){
+            self.managePeople = !self.restricted
+            self.switching=true
+        })
+        menu.addGroup(restricted ? "Profile":"Profile & AI","person.crop.circle",profile)
+        menu.addGroup("Home & sidebar","house",[
+            Choice("Edit sidebar","sidebar.left"){self.editSidebar(fromSettings:true)},
+            Choice("Home shelves","rectangle.grid.1x2"){self.editHome()},
+            Choice("Navigation sounds",navigationSounds ? "speaker.wave.2":"speaker.slash",value:navigationSounds ? "On":"Off"){
                 self.navigationSounds.toggle()
                 self.prefs.set(!self.navigationSounds,forKey:self.scope+"muteNavigation")
                 if !self.navigationSounds {self.navigationSound.stop()}
-                self.settings()},
-            Choice("Pin or reorder libraries","pin"){self.organize()},
-            Choice("Poster summaries   ·   "+(posterSummaries ? "On":"Off"),"text.alignleft"){
+                self.settings()
+            }
+        ])
+        menu.addGroup("Appearance","paintbrush",[
+            Choice("Poster summaries","text.alignleft",value:posterSummaries ? "On":"Off"){
                 self.posterSummaries.toggle()
                 self.prefs.set(!self.posterSummaries,forKey:self.scope+"hidePosterSummaries")
                 self.settings()
             },
-            Choice(soft ? "Enable artwork backgrounds":"Use a quiet background","circle.lefthalf.filled"){
-                self.soft.toggle();self.prefs.set(self.soft,forKey:self.scope+"quiet");self.settings()},
-            Choice(plain ? "Use larger titles":"Use compact titles","textformat.size"){
-                self.plain.toggle();self.prefs.set(!self.plain,forKey:self.scope+"large");self.settings()},
+            Choice("Background","circle.lefthalf.filled",value:soft ? "Quiet":"Artwork"){
+                self.soft.toggle()
+                self.prefs.set(self.soft,forKey:self.scope+"quiet")
+                self.settings()
+            },
+            Choice("Title size","textformat.size",value:plain ? "Compact":"Large"){
+                self.plain.toggle()
+                self.prefs.set(!self.plain,forKey:self.scope+"large")
+                self.settings()
+            },
+            Choice("Hide episode spoilers","eye.slash",value:spoilers ? "On":"Off"){
+                self.spoilers.toggle()
+                self.prefs.set(self.spoilers,forKey:self.scope+"spoilers")
+                self.settings()
+            }
+        ])
+        var playback=[
+            Choice("Playback controls","play.rectangle"){self.playbackSettings()},
+            Choice("Languages & Subtitles","globe"){self.languages()}
+        ]
+        if !restricted && HandoffRoom.saved(for:api.server) != nil {
+            playback.append(Choice("Second player","tv.and.hifispeaker.fill",value:transferMode){self.configurePlayer()})
+        }
+        menu.addGroup("Playback","play.circle",playback)
+        var library=[
+            Choice("Pin or reorder libraries","pin"){self.organize()},
             Choice("Restore hidden Continue Watching items","eye"){
-                self.hidden=[];self.prefs.removeObject(forKey:self.scope+"hidden");self.home()},
-            Choice("Network files and video links","folder"){self.files()},
-            Choice("Sign out of "+api.server.name,"person.crop.circle"){
-                self.display("Forget Plex on this Apple TV?",[Choice("Cancel"){},Choice("Sign out","rectangle.portrait.and.arrow.right"){if self.unlinkHistory(){
+                self.hidden=[];self.prefs.removeObject(forKey:self.scope+"hidden");self.home()
+            }
+        ]
+        if sharesList {
+            library.append(Choice(listOffline ? "Retry My List sync":"Sync My List now","arrow.triangle.2.circlepath"){
+                self.listManual=true;self.syncList();self.showFeedback("Syncing My List…")
+            })
+        }
+        library.append(Choice("Refresh all libraries","arrow.clockwise"){
+            self.batches=[:];self.library=[:];self.saved=[:];self.streamTask?.cancel();self.streams=StreamingTabs();self.home()
+        })
+        if !restricted {
+            library.append(Choice("Network files and video links","folder"){self.files()})
+            library.append(Choice("Sign out of "+api.server.name,"person.crop.circle"){
+                self.display("Forget Plex and local AI sign-ins?",[Choice("Cancel"){},Choice("Sign out","rectangle.portrait.and.arrow.right"){if self.unlinkHistory(){
+                    do{try PlanManager.shared.reset(self.planVault)}catch{self.error=PlanError.storage.message;return}
                     #if os(tvOS)
                     self.forgetRoom()
                     #endif
                     self.disconnect()
-                }}])}
-        ]
-        if restricted {
-            settings.removeAll{["Network files and video links","Sign out of "+api.server.name].contains($0.name)}
+                }}])})
         }
-        settings.insert(Choice("Home shelves","rectangle.grid.1x2"){self.editHome()},at:1)
-        settings.insert(Choice("Hide episode spoilers   ·   "+(spoilers ? "On":"Off"),"eye.slash"){
-            self.spoilers.toggle();self.prefs.set(self.spoilers,forKey:self.scope+"spoilers");self.settings()
-        },at:2)
-        let profile=restricted ? "Switch profile":"Family profiles"
-        settings.insert(Choice(profile,"person.2.fill"){self.managePeople = !self.restricted;self.switching=true},at:0)
-        if !restricted && HandoffRoom.saved(for:api.server) != nil {
-            settings.insert(Choice("Second player   ·   " + transferMode,"tv.and.hifispeaker.fill"){self.configurePlayer()},at:1)
-        }
-        if !restricted {settings.insert(Choice("Set up Luma","sparkles"){self.setup()},at:0)}
-        if !restricted {settings.insert(Choice("Recommendations","sparkles"){self.pickSettings()},at:min(5,settings.count))}
-        settings.insert(Choice("Edit sidebar","sidebar.left"){self.editSidebar(fromSettings:true)},at:1)
-        if sharesList {
-            settings.insert(Choice(listOffline ? "Retry My List sync":"Sync My List now","arrow.triangle.2.circlepath"){
-                self.listManual=true;self.syncList();self.showFeedback("Syncing My List…")
-            },at:2)
-        }
-        let build = Bundle.main.object(forInfoDictionaryKey:"CFBundleVersion") as? String
-        display(build.map{"Settings   ·   Luma "+$0} ?? "Settings",settings)
+        menu.addGroup(restricted ? "Library":"Library & server","square.stack",library)
+        panel=menu
     }
     func playbackSettings(){
         let o=PlaybackOptions(prefs,scope)
@@ -540,8 +583,8 @@ import SwiftUI
             self.display(forward ? "Skip forward":"Skip back",options.map{ n in
                 Choice("\(n) seconds",n==(forward ? o.forward:o.back) ? "checkmark":"circle"){
                     self.prefs.set(n,forKey:self.scope+(forward ? "forward":"back"))
-                    self.trail.removeAll()
-                    self.settings()
+                    self.playbackSettings()
+                    self.panel?.cursor=forward ? 0:1
                 }
             })
         }
@@ -584,6 +627,7 @@ import SwiftUI
                 }else{self.searchEverywhere(self.originalSearch)}
             })
             if restricted {list.removeLast()}
+            else {list.insert(Choice("Ask Luma","sparkles"){self.openAsk()},at:1)}
             if !screen.streamNotice.isEmpty && !sectionsLoading && !screen.query.isEmpty {
                 list.insert(Choice("Retry search","arrow.clockwise"){self.search(self.screen.query)},at:0)
             }
@@ -999,7 +1043,7 @@ import SwiftUI
         if let repair {return repair.confirming ? .source(repair.apply ? 1:0):.menu(repair.cursor)}
         if let synopsis {return .menu(synopsis.index)}
         if let trailers {return .menu(trailers.cursor)}
-        if let menu=panel {return .menu(menu.cursor)}
+        if let menu=panel {return menu.onGroups ? .setting(menu.groupIndex ?? 0):.menu(menu.cursor)}
         if let w=watch {return .source(w.cursor)}
         if let d=detail {
             switch d.line {
@@ -1009,6 +1053,9 @@ import SwiftUI
             default:return .episode(d.episode)
             }
         }
+        if let ask {return .menu(ask.cursor)}
+        if isHome,toolbar,side==nil,let picker=homePicker {return .menu(picker.cursor)}
+        if isSearch && toolbar && side==nil && askFocused {return .menu(1)}
         if let side {return .sidebar(side)}
         if isSports {
             switch sports.area {
@@ -1026,6 +1073,7 @@ import SwiftUI
         navigationSound.moved(from:before,to:libraryFocus,enabled:navigationSounds)
     }
     func move(_ dir:Direction){
+        guard claudeSetup==nil else{return}
         guard sportPlayer==nil,sportsCode==nil,!editingMatch else{return}
         guard pending==nil,error==nil,play==nil,trailerPlayer==nil,!keyboard else{return}
         let before=libraryFocus
@@ -1044,6 +1092,11 @@ import SwiftUI
             let prior=d.season;d.move(dir,count:actions(d).count)
             if d.line != 0 && d.title.type=="show" {d.action=0}
             if d.season != prior {season(d)}else{detail=d}
+            return
+        }
+        if let flow=ask {
+            if dir == .right,flow.step == .results,let item=flow.selected {askOptions(flow,item)}
+            else {ask?.move(dir,services:preferred)}
             return
         }
         if let n=side {
@@ -1079,6 +1132,20 @@ import SwiftUI
             return
         }
         if toolbar {
+            if isHome,!restricted,let picker=homePicker {
+                if dir == .down {leaveHomePicker()}
+                else if picker.hasWords {return}
+                else if dir == .left && picker.cursor==0 {leaveHomePicker();side=here}
+                // Home options can change the active plan. Snapshot it again
+                // before the viewer chooses a mood, never on submission.
+                else if dir == .right && picker.cursor==0 {homePicker=HomePicker(provider:homeProvider)}
+                else {homePicker?.move(dir)}
+                return
+            }
+            if isSearch && !restricted {
+                if dir == .right {askFocused=true;return}
+                if dir == .left && askFocused {askFocused=false;return}
+            }
             if dir == .left {toolbar=false;side=here}
             if dir == .down && !screen.rails.isEmpty {toolbar=false}
             return
@@ -1097,17 +1164,22 @@ import SwiftUI
             // Up hands focus to the tabs. Keep the last real selection even
             // if the next provider finishes before Down returns to the grid.
             if tabbed {remember()}
+            if isHome,!restricted,dir == .up,!screen.rails.isEmpty {
+                homePicker=HomePicker(provider:homeProvider)
+            }
             toolbar=true;folderCursor=selectedTab
         case .none:break
         }
     }
     func select(quick:Bool=false){
+        guard claudeSetup==nil else{return}
         guard sportPlayer==nil else{return}
         if sportsCode != nil {sportsCode=nil;return}
-        if savingWatch || savingRepair || editingMatch {return}
+        if savingRecording || savingWatch || savingRepair || editingMatch {return}
         if synopsis != nil {synopsis=nil;return}
-        if error != nil {error=nil;if screen.rails.isEmpty && !isSports {side=here};return}
+        if error != nil {error=nil;if ask==nil && screen.rails.isEmpty && !isSports {side=here};return}
         if pending != nil {
+            if ask != nil {return}
             // A second click while opening a thumbnail must not cancel playback.
             // Back remains available to cancel a slow episode lookup.
             if !sentToPlayer && detail?.line != 2 {cancel()}
@@ -1119,9 +1191,11 @@ import SwiftUI
         if let menu=trailers {chooseTrailer(menu);return}
         if let w=watch {chooseSource(w);return}
         if let menu=panel {
+            if menu.onGroups {panel?.onGroups=false;return}
             if quick && menu.note != nil {return}
             panel=nil
             if menu.items.indices.contains(menu.cursor){menu.items[menu.cursor].act()}
+            if panel?.replacesTrail==true {trail=[];return}
             // Keep the actual draft and focus behind a cancellable tuner request.
             // Its result pushes the next page only after the read completes.
             if pending != nil && ["Sports & IPTV","Plex Live TV"].contains(menu.title) {
@@ -1137,7 +1211,14 @@ import SwiftUI
                 return
             }
             if settingUpRoom {return} // onDismiss rebuilds setup above the existing parent
+            if panel?.replacesTrail==true {trail=[];return}
             if let child=panel {
+                // Applying a role returns to the refreshed settings, never a stale copy.
+                if (child.title=="AI providers" || child.title=="Playback controls"),
+                   let parent=trail.lastIndex(where:{$0.title==child.title}) {
+                    trail.removeSubrange(parent...)
+                    return
+                }
                 if child.title=="Sports & IPTV",let parent=trail.lastIndex(where:{$0.title==child.title}) {
                     if child.cursor==0 {panel?.cursor=trail[parent].cursor}
                     trail.removeSubrange(parent...)
@@ -1183,6 +1264,7 @@ import SwiftUI
             if d.line==2 {startEpisode(d);return}
             current(d,quick ? 0:min(actions(d).count-1,d.action));return
         }
+        if let ask {if !quick && !keyboard {chooseAsk(ask)};return}
         if usingLetters {finishLetters(cancel:false);return}
         if let n=side {openPage(n);return}
         if isSports {selectSport(quick:quick);return}
@@ -1198,13 +1280,22 @@ import SwiftUI
                 if !screen.streamNotice.isEmpty {streaming();return}
             }
         }
+        if isSearch && toolbar && !restricted {
+            if askFocused {openAsk();return}
+            if screen.query.isEmpty {keyboard=true;return}
+        }
+        if isHome,toolbar,!restricted,let picker=homePicker,picker.hasWords || picker.mood != nil {
+            if !quick && !keyboard {confirmHomeRequest()}
+            return
+        }
         if toolbar || screen.rails.isEmpty {options();return}
         if let title=screen.selected {show(title,quick:quick)}
     }
     func back(){
+        guard claudeSetup==nil else{return}
         if sportPlayer != nil {sportPlayer=nil;return}
         if sportsCode != nil {sportsCode=nil;return}
-        if savingWatch || savingRepair || editingMatch {return}
+        if savingRecording || savingWatch || savingRepair || editingMatch {return}
         if synopsis != nil {synopsis=nil;return}
         if error != nil {error=nil;return}
         if pending != nil {
@@ -1234,6 +1325,13 @@ import SwiftUI
             if panel?.title=="Choose services" && isStreaming {
                 panel=nil;trail=[];streaming();return
             }
+            if panel?.title=="AI providers",trail.last?.title=="Recommendations" {
+                // The provider choices may have changed since this menu opened.
+                trail.removeLast()
+                pickSettings()
+                if let row=panel?.items.firstIndex(where:{$0.name=="AI providers"}) {panel?.cursor=row}
+                return
+            }
             let leavingSetup=panel?.title=="Set up Luma"
             panel=trail.popLast()
             if leavingSetup,panel?.title.hasPrefix("Settings")==true {settings()}
@@ -1247,9 +1345,18 @@ import SwiftUI
             else {detail=nil}
             return
         }
+        if var flow=ask {
+            if isHome {ask=nil;leaveHomePicker();return}
+            ask=flow.back() ? flow:nil
+            return
+        }
         // A queued press from the preceding screen must not move focus back
         // into the grid while tvOS takes over the next Back command.
         if side != nil {return}
+        if isHome,toolbar,let picker=homePicker {
+            if picker.hasWords {homePicker?.words=""}else{leaveHomePicker()}
+            return
+        }
         if usingLetters {finishLetters(cancel:true);return}
         if libraryControlsFocused {folderCursor=selectedTab;return}
         if isSports && sports.guideEnabled && sports.area != .filters {sports.area = .filters;return}
@@ -1393,6 +1500,9 @@ extension Catalog {
     // A movie finished in another player can disappear from Continue
     // Watching entirely. Invalidate both folders even when Home is open.
     func leftApp(){
+        // A confirmed pick must not start sending after the viewer has left.
+        // Keep unrelated work such as a browser sign-in or sign-out intact.
+        if requestingPick {cancel(startingNext:true)}
         pauseWarmup();remember()
         guard !restricted else{return}
         stalePicks=["movie","show"]
@@ -1599,7 +1709,7 @@ extension Catalog {
         }
         return parts.filter{!$0.isEmpty}.joined(separator:" · ")
     }
-    var posterReady:Bool {!usingLetters && repair==nil && !editingMatch && side==nil && !toolbar && screen.selected != nil && detail==nil && play==nil && panel==nil && watch==nil && trailers==nil && trailerPlayer==nil && !keyboard && !naming && !switching && pending==nil && error==nil}
+    var posterReady:Bool {ask==nil && !usingLetters && repair==nil && !editingMatch && side==nil && !toolbar && screen.selected != nil && detail==nil && play==nil && panel==nil && watch==nil && trailers==nil && trailerPlayer==nil && !keyboard && !naming && !switching && pending==nil && error==nil}
     private func hideContinue(_ t:Title){
         let current=isHome ? screen.rails.first{$0.name=="Continue Watching"}?.titles:nil
         hidden.insert(t.id);prefs.set(Array(hidden),forKey:scope+"hidden")
@@ -2168,9 +2278,7 @@ extension Catalog {
     }
     private func feedbackForPick(_ t:Title,like:Bool){
         var config=pickPrefs
-        let key=Picks.id(t)
-        if like {config.preferred.insert(key);config.hidden.remove(key)}
-        else {config.hidden.insert(key);config.preferred.remove(key)}
+        config.respond(to:t,like:like)
         savePicks(config)
         showFeedback(like ? "Preference saved on this Apple TV":"Removed from recommendations")
     }
@@ -2254,10 +2362,19 @@ extension Catalog {
         var list=[Choice]()
         if isRecommended,let kind=libraryKind {
             if pickResult.advisorPrompt != nil && !screen.rails.isEmpty {
-                list.append(Choice("Ask Claude or Codex","qrcode"){self.advisor(kind)})
+                list.append(Choice("Ask Claude or Codex via QR","qrcode"){self.advisor(kind)})
             }
             list.append(Choice("Refresh recommendations","arrow.clockwise"){self.reloadPicks(kind)})
         }
+        if isRecommended,pickResult.titles.count>1 {
+            for provider in enabledProviders {
+                list.append(Choice("Ask "+provider.name,"sparkles"){
+                    let options=Array(self.pickResult.titles.prefix(8))
+                    self.providerAdvice(provider,options:options,genres:self.pickResult.summary,mood:nil){self.show(options[$0])}
+                })
+            }
+        }
+        list.append(Choice("AI providers","sparkles"){self.aiSettings()})
         list.append(Choice("Trakt history","clock.arrow.circlepath"){self.traktMenu()})
         if PickProfile.load(api.server) != nil {
             list.append(Choice("Imported preferences  ·  "+(config.useImport ? "On":"Off"),"heart"){
@@ -2268,7 +2385,7 @@ extension Catalog {
         list.append(Choice("Clear my feedback and AI picks","arrow.counterclockwise"){
             self.display("Clear feedback on this Apple TV?",[
                 Choice("Cancel","xmark"){},
-                Choice("Clear feedback","trash"){var p=self.pickPrefs;p.preferred=[];p.hidden=[];p.votes=[:];p.streaming=[:];self.savePicks(p)}
+                Choice("Clear feedback","trash"){var p=self.pickPrefs;p.clearFeedback();self.savePicks(p)}
             ])
             self.panel?.note="Clears likes, dismissals, AI picks and manual streaming status. Plex and Trakt stay unchanged."
         })
@@ -2293,7 +2410,7 @@ extension Catalog {
         display("Choose a chat",["Claude","Codex"].map{provider in
             Choice(provider,"qrcode"){
                 self.display(provider+"  ·  Pick a number",options.enumerated().map{i,t in
-                    Choice(String(i+1)+"    "+t.name+"  ·  "+t.year,t.type=="show" ? "tv":"film"){
+                    Choice(PickResult.numberedLabel(t,index:i),t.type=="show" ? "tv":"film"){
                         var config=self.pickPrefs
                         config.votes[kind+"."+provider]=Picks.id(t)
                         self.savePicks(config);self.showFeedback(provider+" pick saved")
@@ -2567,5 +2684,479 @@ extension Catalog {
         patch(&screen)
         if screen.rails.isEmpty {toolbar=true}
         remember();refreshQueued=true
+    }
+}
+
+@MainActor extension Catalog {
+    private var homeProvider:PickProvider? {
+        guard !restricted else{return nil}
+        return try? planVault.read().homeProvider
+    }
+    private var enabledProviders:[PickProvider] {
+        guard !restricted else{return []}
+        return (try? planVault.read().enabled) ?? []
+    }
+    private func aiSettings(focus:Int=0) {
+        guard !restricted else{return}
+        guard let db=try? planVault.read() else{error=PlanError.storage.message;return}
+        let primary=db.homeProvider?.name ?? "Luma only"
+        let secondary=db.secondProvider?.name ?? "Off"
+        let names=db.connections.map{$0.name}.joined(separator:" and ")
+        let status=names.isEmpty ? "Connect either service below, or keep everything local." : "Connected to "+names+"."
+        let choices=[
+            Choice("Primary  ·  "+primary,"1.circle"){self.chooseRole(secondary:false)},
+            Choice("Secondary  ·  "+secondary,"2.circle"){self.chooseRole(secondary:true)},
+            Choice("ChatGPT accounts","person.crop.circle"){self.planAccounts()},
+            Choice("Claude","key"){self.claudeSettings()},
+            Choice("Done","checkmark"){}
+        ]
+        display("AI providers",choices)
+        panel?.cursor=focus
+        panel?.note=status+" Home asks only your primary. Choose the secondary for a second opinion. Claude API charges may apply."
+    }
+    private func chooseRole(secondary:Bool) {
+        guard !restricted else{return}
+        guard let db=try? planVault.read() else{error=PlanError.storage.message;return}
+        let owner=scope,primary=db.homeProvider,backup=db.secondProvider
+        let selected=secondary ? backup:primary
+        func option(_ name:String,_ provider:PickProvider?)->Choice {
+            Choice(name,selected==provider ? "checkmark":"circle"){
+                guard self.scope==owner,!self.restricted else{return}
+                do {
+                    try PlanManager.shared.update(self.planVault){profiles in
+                        guard profiles.homeProvider==primary,profiles.secondProvider==backup else{throw PlanError.identity}
+                        try profiles.assign(provider,asSecondary:secondary)
+                    }
+                    self.aiSettings(focus:secondary ? 1:0)
+                }catch{self.error="Couldn’t save this choice. Reopen AI providers and check your connections."}
+            }
+        }
+        var choices=[option(secondary ? "Off":"Luma only",nil)]
+        var note:String
+        if secondary && primary==nil {
+            choices.append(Choice("Choose primary first","1.circle"){self.chooseRole(secondary:false)})
+            note="Choose a primary first. Both services are optional."
+        }else{
+            for provider in db.connections where !secondary || provider != primary {
+                choices.append(option(provider.name,provider))
+            }
+            if !db.connections.contains(where:{$0.service == .chatGPT}) {
+                choices.append(Choice("Connect ChatGPT","person.crop.circle"){self.planAccounts()})
+            }
+            if db.claude==nil {choices.append(Choice("Set up Claude","key"){self.claudeSettings()})}
+            note=secondary ? "Your secondary only gets the shortlist when you ask for another opinion. It never takes over automatically." :
+                "Home uses your primary when you confirm a pick. Luma only turns off both services and keeps your connections."
+            if !secondary,let backup {note+=" Choosing "+backup.name+" swaps the two roles."}
+            note+=" Claude API charges may apply."
+        }
+        display(secondary ? "Secondary provider":"Primary provider",choices)
+        panel?.note=note
+    }
+    private func claudeSettings(){
+        guard !restricted else{return}
+        guard let db=try? planVault.read() else{error=PlanError.storage.message;return}
+        var choices=[Choice]()
+        if let id=db.claude?.id {
+            choices.append(Choice("Remove key from this TV","trash"){
+                self.display("Remove Claude from this profile?",[
+                    Choice("Cancel","xmark"){},
+                    Choice("Remove key","trash"){
+                        guard !self.restricted else{return}
+                        do {
+                            try PlanManager.shared.update(self.planVault){db in
+                                guard db.claude?.id==id else{throw ClaudeError.changed}
+                                db.removeClaude()
+                            }
+                            self.aiSettings(focus:3)
+                        }catch{self.error=PlanError.storage.message}
+                    }
+                ])
+                self.panel?.note="If you use Claude on Home, Home will switch to local picks. To revoke the key everywhere, use Claude Console."
+            })
+        }
+        choices.append(Choice(db.claude==nil ? "Add Claude API key":"Replace Claude API key","key"){
+            guard !self.restricted else{return}
+            self.claudeSetup=ClaudeSetup(id:self.scope)
+        })
+        display("Claude",choices)
+        panel?.note="Use your own Claude Console developer key. Anyone using this profile can ask. Requests use API credits and may incur charges. Check your balance and billing settings first."
+    }
+    func storeClaude(_ input:String,owner:String)throws {
+        guard !restricted,scope==owner,claudeSetup?.id==owner else{throw ClaudeError.changed}
+        let connection=try ClaudeConnection(input)
+        try PlanManager.shared.update(planVault){db in
+            db.claude=connection
+            // Never authorise a replacement credential from an earlier consent.
+            db.unassign(.claude)
+        }
+        claudeSetup=nil
+        aiSettings()
+    }
+    private func providerAdvice(_ provider:PickProvider,options:[Title],genres:[String],mood:String?,open:@escaping(Int)->Void) {
+        guard !restricted,(2...8).contains(options.count) else{return}
+        let vault=planVault
+        guard let db=try? vault.read(),db.matches(provider) else{error=PlanError.identity.message;return}
+        let role=db.homeProvider==provider ? "Primary":"Secondary"
+        let usage:String
+        switch provider {
+        case .chatGPT:usage="ChatGPT plan · "+(db.current?.label ?? "ChatGPT")
+        case .claude:usage="Claude API charges may apply."
+        }
+        display("Ask "+provider.name,[
+            Choice("Pick for me","sparkles"){
+                self.requestPick(provider,options:options,genres:genres,mood:mood,vault:vault,open:open)
+            },
+            Choice("Cancel","xmark"){}
+        ])
+        panel?.note=role+"  ·  "+usage+"\nSends mood when available, favourite genres and up to eight titles, years and formats. No dictation or viewing history."
+    }
+    private func requestPick(_ provider:PickProvider,options:[Title],genres:[String],mood:String?,vault:PlanVault,
+                             first:(PickProvider,PlanSuggestion)?=nil,open:@escaping(Int)->Void){
+        planRun("Using "+provider.usage,requestingPick:true){
+            if let first,self.enabledProviders != [first.0,provider] {return}
+            do {
+                let pick=try await self.providerChoice(provider,options:options,genres:genres,mood:mood,vault:vault)
+                self.presentPick(pick,provider:provider,options:options,genres:genres,mood:mood,comparison:first,open:open)
+            }catch {
+                // A failed second opinion does not throw away the first answer.
+                if let first,!Task.isCancelled,self.planVault.scope==vault.scope,self.homeProvider==first.0 {
+                    self.presentPick(first.1,provider:first.0,options:options,genres:genres,mood:mood,open:open)
+                }
+                throw error
+            }
+        }
+    }
+    private func providerChoice(_ provider:PickProvider,options:[Title],genres:[String],mood:String?,vault:PlanVault)async throws->PlanSuggestion {
+        guard !restricted,planVault.scope==vault.scope,(2...8).contains(options.count) else{throw PlanError.identity}
+        try Task.checkCancellation()
+        guard try vault.read().matches(provider) else{throw PlanError.identity}
+        let prompt=try PlanSuggestion.prompt(options,genres:genres,mood:mood)
+        let pick:PlanSuggestion
+        switch provider {
+        case .chatGPT(let client):
+            #if LOCAL_COMPANION_TEST
+            guard let testPlanPick else{throw PlanError.offline}
+            pick=try await testPlanPick(prompt,options.count)
+            #else
+            pick=try await PlanManager.shared.pick(vault,client:client,prompt:prompt,count:options.count)
+            #endif
+        case .claude(let id):
+            guard let connection=try vault.read().claude,connection.id==id else{throw ClaudeError.changed}
+            do {
+                #if LOCAL_COMPANION_TEST
+                guard let testClaudePick else{throw ClaudeError.offline}
+                pick=try await testClaudePick(prompt,options.count)
+                #else
+                pick=try await ClaudeAPI().pick(connection,prompt:prompt,count:options.count)
+                #endif
+            }catch let failure as ClaudeError {throw failure}
+            catch {throw ClaudeError.offline}
+        }
+        try Task.checkCancellation()
+        guard !restricted,planVault.scope==vault.scope,try vault.read().matches(provider),options.indices.contains(pick.index)
+            else{throw PlanError.answer}
+        return pick
+    }
+    private func leaveHomePicker(){
+        homePicker=nil
+        toolbar=screen.rails.isEmpty
+    }
+    var homeInputActive:Bool {
+        isHome && !restricted && toolbar && homePicker != nil && side==nil && ask==nil &&
+        panel==nil && detail==nil && error==nil && pending==nil && play==nil &&
+        claudeSetup==nil && !keyboard && !switching && !naming && !settingUpRoom && !editingMatch &&
+        sidebarEditor==nil && repair==nil && synopsis==nil && watch==nil && trailers==nil &&
+        trailerPlayer==nil && sportsCode==nil && sportPlayer==nil
+    }
+    // No network traffic, including to the recommendation service, while
+    // dictation is changing. Only a separate physical OK confirms a pick.
+    func updateHomeWords(_ text:String) {
+        guard homeInputActive,var picker=homePicker,text != picker.words else{return}
+        if !text.isEmpty {
+            if picker.cursor==0 {picker=HomePicker(provider:homeProvider)}
+            picker.cursor=1
+        }
+        picker.words=text
+        homePicker=picker
+    }
+    private func confirmHomeRequest(){
+        guard homeInputActive,let picker=homePicker,
+              let request=try? picker.request(preferred) else{return}
+        let provider=picker.provider
+        let owner=scope,vault=planVault
+        let sources=ordered,config=pickPrefs,history=synced,progress=latest,services=preferred
+        run("Finding picks on "+request.source,requestingPick:provider != nil) { [api] in
+            let answer=try await AskEngine.find(request,api:api,sections:sources,progress:progress,
+                                                prefs:config,history:history,services:services)
+            try Task.checkCancellation()
+            guard self.isHome,self.scope==owner,!self.restricted,
+                  self.homePicker?.words==picker.words,self.homePicker?.cursor==picker.cursor else{return}
+            self.ask=AskJourney(step:.results,request:request,answer:answer,fromHome:true)
+            let options=Array(answer.titles.prefix(8))
+            // A single match needs no tie-breaker. A changed session stays local.
+            guard options.count>1,let provider,self.homeProvider==provider else{return}
+            self.pending="Asking "+provider.name
+            do {
+                let pick=try await self.providerChoice(provider,options:options,genres:answer.genres,mood:request.moodLabel,vault:vault)
+                guard self.isHome,self.ask != nil else{return}
+                self.presentPick(pick,provider:provider,options:options,genres:answer.genres,mood:request.moodLabel){self.show(options[$0])}
+            }catch {
+                guard !Task.isCancelled,self.scope==owner,!self.restricted else{return}
+                self.homePicker=HomePicker(provider:self.homeProvider,cursor:picker.cursor,words:picker.words)
+                var message=(error as? ClaudeError)?.message ?? ((error as? PlanError) ?? .offline).message
+                if let other=self.enabledProviders.last,other != provider {
+                    message+=" Press Right to ask "+other.name+"."
+                }
+                self.ask?.answer.note=message
+            }
+        }
+    }
+    func openAsk() {
+        guard isSearch,!restricted else{return}
+        toolbar=true;askFocused=true;side=nil
+        ask=AskJourney()
+    }
+    func submitAsk(_ request:AskRequest,words:String?=nil) {
+        guard !restricted,isSearch,ask != nil else{return}
+        if let words {keyboard=false;ask?.words=words}
+        ask?.request=request
+        let sources=ordered,config=pickPrefs,history=synced,progress=latest,services=preferred
+        run("Finding picks on "+request.source) { [api] in
+            let answer=try await AskEngine.find(request,api:api,sections:sources,progress:progress,
+                                                prefs:config,history:history,services:services)
+            try Task.checkCancellation()
+            guard var next=self.ask,self.isSearch,!self.restricted else{return}
+            next.step = .results;next.cursor=0;next.answer=answer
+            next.fromText=words != nil
+            self.ask=next
+        }
+    }
+    private func askOptions(_ flow:AskJourney,_ item:Title) {
+        guard !restricted,flow.step == .results else{return}
+        var actions=[Choice]()
+        if flow.answer.titles.count>1 {
+            let options=Array(flow.answer.titles.prefix(8))
+            let open:(Int)->Void={n in
+                guard self.ask?.answer.titles.indices.contains(n)==true else{return}
+                self.ask?.cursor=n
+                self.show(options[n])
+            }
+            for provider in enabledProviders {
+                actions.append(Choice("Ask "+provider.name,"sparkles"){
+                    self.providerAdvice(provider,options:options,genres:flow.answer.genres,mood:flow.request.moodLabel,open:open)
+                })
+            }
+            if let prompt=flow.answer.advisorPrompt {
+                actions.append(Choice("Copy prompt via QR","qrcode"){
+                    self.display("Pick a number",options.enumerated().map{n,title in
+                        Choice(PickResult.numberedLabel(title,index:n),title.type=="show" ? "tv":"film"){open(n)}
+                    })
+                    self.panel?.advisorPrompt=prompt
+                })
+            }
+        }
+        actions.append(Choice("Not tonight","clock"){self.askFeedback(item,like:nil)})
+        actions.append(Choice("Not for me","hand.thumbsdown"){self.askFeedback(item,like:false)})
+        actions.append(Choice("I like this","hand.thumbsup"){self.askFeedback(item,like:true)})
+        display(AskJourney.label(item),actions)
+        panel?.note="Not tonight skips this title once. Not for me hides it and reduces similar suggestions for this profile."
+    }
+    // A skip only edits this answer. A saved reaction shapes later rankings
+    // on this Apple TV. Neither action sends a prompt or updates watch status.
+    private func askFeedback(_ item:Title,like:Bool?) {
+        guard !restricted,var flow=ask,flow.step == .results,detail==nil,
+              let index=flow.answer.titles.firstIndex(where:{Picks.id($0)==Picks.id(item)}) else{return}
+        let owner=scope,prior=pickPrefs
+        flow.cursor=index
+        let original=flow
+        if let like {
+            var config=prior
+            config.respond(to:item,like:like)
+            savePicks(config)
+        }
+        if like != true {flow.remove(item)}
+        ask=flow
+        let empty=flow.answer.titles.isEmpty
+        var actions=[Choice(empty ? (flow.fromHome ? "Back to Home":"Change my choices"):"Back to picks","arrow.uturn.left"){
+            if empty {self.back()}
+        }]
+        var note=like==nil ? "Skipped for this list only." : (like==true ?
+            "Similar titles will rank higher for this profile." :
+            "Hidden from future picks. Similar titles will rank lower for this profile.")
+        if like != true,flow.answer.titles.count>=2,let provider=flow.lastProvider ?? homeProvider,
+           (try? planVault.read().matches(provider))==true {
+            actions.append(Choice("Ask "+provider.name+" again","sparkles"){
+                guard self.scope==owner,!self.restricted,(try? self.planVault.read().matches(provider))==true,
+                      let current=self.ask,current.step == .results,
+                      current.answer.titles.map(Picks.id)==flow.answer.titles.map(Picks.id) else{return}
+                let options=Array(current.answer.titles.prefix(8))
+                self.requestPick(provider,options:options,genres:current.answer.genres,mood:current.request.moodLabel,vault:self.planVault){self.show(options[$0])}
+            })
+            note+=" Ask again uses "+provider.usage+" with the remaining shortlist, mood and favourite genres."
+            if case .claude=provider {note+=" API charges may apply."}
+        }
+        actions.append(Choice("Undo","arrow.uturn.backward"){
+            guard self.scope==owner,!self.restricted,self.ask?.step == .results else{return}
+            if like != nil {
+                var saved=self.pickPrefs
+                saved.hidden=prior.hidden;saved.preferred=prior.preferred;saved.reactions=prior.reactions
+                self.savePicks(saved)
+            }
+            self.ask=original
+        })
+        display(like==nil ? "Skipped for now":"Feedback saved",actions)
+        panel?.replacesTrail=true
+        panel?.note=note
+    }
+
+    private func chooseAsk(_ flow:AskJourney) {
+        let i=flow.cursor
+        guard flow.options(preferred).indices.contains(i) else{return}
+        var next=flow
+        switch flow.step {
+        case .mood:
+            if i==AskJourney.describe {keyboard=true;return}
+            if i==AskJourney.source {
+                next.step = .source
+                next.cursor=flow.request.service.flatMap{preferred.firstIndex(of:$0)}.map{$0+1} ?? 0
+            }else{
+                next.request=AskRequest(mood:AskMood.allCases[i],service:flow.request.service)
+                next.step = .time;next.cursor=0
+            }
+        case .source:
+            next.request.service=i==0 ? nil:preferred[i-1]
+            next.step = .mood;next.cursor=0
+        case .time:
+            if i>=AskJourney.lengths.count {
+                let kind=i==AskJourney.lengths.count ? "movie":"show"
+                next.request.kind=next.request.kind==kind ? nil:kind
+            }else{
+                next.request.minutes=AskJourney.lengths[i];next.step = .seen;next.cursor=0
+            }
+        case .seen:
+            next.request.seen=AskSeen.allCases[i];submitAsk(next.request);return
+        case .results:
+            if let title=flow.selected {show(title);return}
+            if flow.answer.titles.isEmpty {
+                if isHome {ask=nil;return}
+                next=AskJourney();next.request.service=flow.request.service
+            }
+        }
+        ask=next
+    }
+}
+
+@MainActor extension Catalog {
+    private var planVault:PlanVault {PlanVault(scope:scope.digest)}
+    private func planRun(_ message:String,requestingPick:Bool=false,_ work:@escaping ()async throws->Void) {
+        let owner=scope
+        run(message,requestingPick:requestingPick) {
+            do{try await work()}
+            catch {
+                guard !Task.isCancelled,self.scope==owner,!self.restricted else{return}
+                self.error=(error as? ClaudeError)?.message ?? ((error as? PlanError) ?? .offline).message
+            }
+        }
+    }
+    private func planUsage() {
+        display("Manage ChatGPT usage",[Choice("Done","checkmark"){}])
+        panel?.note="Open ChatGPT → Settings → Usage to set a cap for Luma. Leave credit use off for included plan usage only. Luma has no API billing fallback."
+    }
+    private func planConnect(_ existing:PlanAccount?=nil) {
+        guard !restricted else{return}
+        let vault=planVault
+        planRun("On your paired Mac, open Connect ChatGPT.command in the Luma folder. Approve Luma in the browser within five minutes.") {
+            let first=try await PlanManager.shared.connect(vault,previous:existing)
+            try Task.checkCancellation()
+            guard !self.restricted,self.planVault.scope==vault.scope else{return}
+            self.display(first ? "ChatGPT plan connected":"ChatGPT connected",[
+                Choice("Choose providers","sparkles"){self.aiSettings()},Choice("Done","checkmark"){},Choice("Manage usage","slider.horizontal.3"){self.planUsage()}
+            ])
+            self.panel?.note="Choose ChatGPT as primary or secondary to use it. Connecting alone never requests a pick. Your Mac can sleep."
+        }
+    }
+    private func planAccounts() {
+        guard !restricted else{return}
+        let vault=planVault
+        guard let db=try? vault.read() else{error=PlanError.storage.message;return}
+        var choices=db.accounts.map{account in
+            let active=db.active==account.client && account.linked
+            return Choice(account.label+(active ? "  ·  Active":account.linked ? "":"  ·  Reconnect"),active ? "checkmark.circle.fill":"person.circle"){
+                var actions=[Choice]()
+                if account.linked && !active {
+                    actions.append(Choice("Use this account","checkmark"){
+                        do{try PlanManager.shared.select(account.client,vault:vault);self.aiSettings(focus:2)}
+                        catch{self.error=PlanError.storage.message}
+                    })
+                }
+                actions.append(Choice(account.linked ? "Reconnect":"Continue with ChatGPT","person.crop.circle"){self.planConnect(account)})
+                if !account.access.isEmpty {
+                    actions.append(Choice("Sign out","rectangle.portrait.and.arrow.right"){
+                        self.planRun("Signing out of ChatGPT"){
+                            let revoked=try await PlanManager.shared.signOut(account.client,vault:vault)
+                            try Task.checkCancellation()
+                            self.display("Signed out on this Apple TV",[Choice("AI providers","sparkles"){self.aiSettings(focus:2)},Choice("Done","checkmark"){}])
+                            self.panel?.note=revoked ? "The renewable session has ended.":"Remote sign-out wasn’t confirmed. Disconnect Luma in ChatGPT settings."
+                        }
+                    })
+                }
+                self.display(account.label,actions)
+                self.panel?.note=account.linked ? "This account can use its ChatGPT plan in Luma.":"Reconnect this registration to enable ChatGPT plan usage."
+            }
+        }
+        choices.append(Choice(db.accounts.isEmpty ? "Continue with ChatGPT":"Add another account","person.badge.plus"){self.planConnect()})
+        choices.append(Choice("Manage usage","slider.horizontal.3"){self.planUsage()})
+        display("ChatGPT accounts",choices)
+        panel?.note="Use your ChatGPT plan for picks. Anyone using this Luma profile can ask. Only send a shortlist when you choose. For included usage only, keep credits off in ChatGPT settings."
+    }
+    private func presentPick(_ pick:PlanSuggestion,provider:PickProvider,options:[Title],genres:[String],mood:String?,
+                             comparison:(PickProvider,PlanSuggestion)?=nil,open:@escaping(Int)->Void){
+        let item=options[pick.index]
+        var actions=[Choice("View "+AskJourney.label(item),"info.circle"){open(pick.index)}]
+        var note=pick.reason
+        let providers=enabledProviders
+        if let comparison {
+            let previous=AskJourney.label(options[comparison.1.index])
+            note+="\n"+comparison.0.name+" picked "+String(previous.prefix(60))+"."
+            actions.append(Choice("View "+comparison.0.name+"’s pick","arrow.uturn.backward"){
+                guard self.enabledProviders==providers,providers.contains(provider),providers.contains(comparison.0) else{return}
+                self.presentPick(comparison.1,provider:comparison.0,options:options,genres:genres,mood:mood,comparison:(provider,pick),open:open)
+                self.panel?.replacesTrail=true
+            })
+        }else if providers.count==2,providers.first==provider {
+            let other=providers[1],vault=planVault
+            actions.append(Choice("Ask "+other.name+" too","sparkles"){
+                guard self.enabledProviders==providers,self.planVault.scope==vault.scope else{return}
+                self.requestPick(other,options:options,genres:genres,mood:mood,vault:vault,first:(provider,pick),open:open)
+            })
+            note+="\nA second opinion sends the same shortlist to "+other.name+"."
+            if case .claude=other {note+=" API charges may apply."}
+        }
+        if let flow=ask,flow.step == .results,detail==nil,
+           let position=flow.answer.titles.firstIndex(where:{Picks.id($0)==Picks.id(item)}) {
+            ask?.cursor=position;ask?.lastProvider=provider
+            actions.append(Choice("Not tonight","clock"){self.askFeedback(item,like:nil)})
+            actions.append(Choice("Not for me","hand.thumbsdown"){self.askFeedback(item,like:false)})
+            note+="\nNot tonight skips once. Not for me hides it and reduces similar picks."
+        }else if isRecommended {
+            actions.append(Choice("Not for me","hand.thumbsdown"){self.feedbackForPick(item,like:false)})
+            note+="\nNot for me hides it and reduces similar picks."
+        }
+        actions.append(Choice("Back to picks","arrow.uturn.left"){})
+        display(provider.name+"’s pick",actions)
+        panel?.note=note
+    }
+}
+
+extension PlanSuggestion {
+    static func prompt(_ options:[Title],genres:[String],mood:String?)throws->String {
+        struct Candidate:Encodable {let number:Int;let title,year,format:String}
+        struct Input:Encodable {let mood:String?;let genres:[String];let titles:[Candidate]}
+        let titles=options.prefix(8).enumerated().map{index,t in
+            Candidate(number:index+1,title:String(AskJourney.label(t).prefix(96)),
+                      year:String(t.year.filter(\.isNumber).prefix(4)),format:t.type=="show" ? "series":"film")
+        }
+        let input=Input(mood:mood,genres:genres.prefix(6).map{String($0.prefix(32))},titles:titles)
+        return String(decoding:try JSONEncoder().encode(input),as:UTF8.self)
     }
 }

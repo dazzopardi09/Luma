@@ -108,7 +108,8 @@ extension Catalog {
             async let sources=try? cloud.availability(title,preferred:services)
             async let details=cloud.metadata(title)
             let local=title.online ? try? await cloud.copies(title):[title]
-            let (offers,item)=await (sources,details)
+            let (rawOffers,item)=await (sources,details)
+            let offers=rawOffers.map{self.ask?.filterOffers($0,enabled:services) ?? $0}
             try Task.checkCancellation()
             let notice=[local==nil ? "Library unavailable.":"",offers==nil ? "Plex Discover unavailable.":offers?.isEmpty==true ? "No supported Australian streaming links found.":""].filter{!$0.isEmpty}.joined(separator:" ")
             self.watch=WatchChoices(title:item,copies:local ?? [],offers:offers ?? [],notice:notice)

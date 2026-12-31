@@ -24,3 +24,22 @@ with tempfile.TemporaryDirectory(dir=root/'.build/tests') as tmp:
         expected=frame(movie,target+0.5)
         assert any(frame(clip,max(0,target-origin+0.5+delta))==expected for delta in (0,-0.05,0.05)),(origin,target)
         print('PASS source frame after seek',target,'from keyframe',origin,flush=True)
+    # Plex DVR can leave H.264 and ADTS AAC in a transport stream.
+    # Check both opening a completed recording and resuming between keyframes.
+    recording=f/'sports.ts'
+    run('-f','lavfi','-i','testsrc2=size=320x180:rate=25','-f','lavfi','-i','anullsrc=r=48000:cl=stereo','-t','46','-c:v','libx264','-threads','2','-g','56','-sc_threshold','0','-pix_fmt','yuv420p','-preset','ultrafast','-c:a','aac','-f','mpegts',recording)
+    for target in (0,21):
+        out=f/('ts'+str(target))
+        out.mkdir()
+        result=subprocess.run([root/'.build/tests/mux',recording,out,'0',str(target)],capture_output=True,env=dict(os.environ,LUMA_CLIP='1'),timeout=35)
+        assert result.returncode==0,result.stderr.decode()[-180:]
+        origin=float(re.search(rb'origin ([-.0-9]+)',result.stderr).group(1))
+        assert origin<=target+0.05 and target-origin<6,(target,origin)
+        files=['init.mp4']+[s for s in (out/'play.m3u8').read_text().splitlines() if s.endswith('.m4s')]
+        assert len(files)>1
+        clip=out/'test.mp4'
+        clip.write_bytes(b''.join((out/name).read_bytes() for name in files))
+        run('-xerror','-i',clip,'-map','0:v:0','-map','0:a:0','-f','null','-')
+        expected=frame(recording,target+0.5)
+        assert any(frame(clip,max(0,target-origin+0.5+delta))==expected for delta in (0,-0.04,0.04)),(origin,target)
+        print('PASS sports recording, video and audio after seek',target,'from keyframe',origin,flush=True)

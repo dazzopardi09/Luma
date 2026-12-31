@@ -142,11 +142,46 @@ extension Cinema {
             Label("Hold for options",systemImage:"ellipsis")
         }.font(.system(size:24,weight:.medium)).foregroundStyle(.white.opacity(0.85)).offset(x:176,y:355)
     }
+    private func quickChoices(_ picker:HomePicker)->some View {
+        VStack(alignment:.leading,spacing:22){
+            Label("Ask Luma",systemImage:"sparkles")
+                .font(.system(size:44,weight:.bold)).foregroundStyle(Color.amber).frame(height:66)
+            if picker.hasWords {
+                HStack(spacing:22){
+                    let valid=(try? picker.request(model.preferred)) != nil
+                    Label(valid ? "OK to confirm":"Up to edit",systemImage:valid ? "checkmark.circle":"pencil")
+                        .foregroundStyle(valid ? Color.white:Color.amber)
+                    Text(picker.preview(model.preferred)).foregroundStyle(Color.white.opacity(0.86))
+                        .lineLimit(1).minimumScaleFactor(0.76)
+                }.font(.system(size:28,weight:.semibold)).frame(height:66)
+            }else{
+                HStack(spacing:14) {
+                    pill("Home options",icon:"slider.horizontal.3",hot:picker.cursor==0)
+                        .frame(width:270)
+                    Image(systemName:"chevron.left").opacity(picker.visible.lowerBound>1 ? 1:0)
+                    ForEach(picker.visible,id:\.self){i in
+                        let hot=i==picker.cursor
+                        Text(HomePicker.moods[i-1].rawValue).font(.system(size:27,weight:.semibold))
+                            .lineLimit(1).minimumScaleFactor(0.80).padding(.horizontal,12)
+                            .frame(width:240,height:66).foregroundStyle(hot ? Color.ink:.white)
+                            .background(hot ? Color.white:Color.white.opacity(0.13),in:Capsule())
+                    }
+                    Image(systemName:"chevron.right").opacity(picker.visible.upperBound<=HomePicker.moods.count ? 1:0)
+                }.font(.system(size:22,weight:.bold))
+            }
+            Text(picker.hint).font(.system(size:26,weight:.medium)).foregroundStyle(.white.opacity(0.86))
+                .lineLimit(2).fixedSize(horizontal:false,vertical:true)
+        }.frame(width:1660,alignment:.leading).offset(x:176,y:125)
+    }
     var spotlight:some View {
         let b=model.screen
         return ZStack(alignment:.topLeading){
             Color.ink
-            if let t=b.selected {
+            if model.toolbar,model.side==nil,let picker=model.homePicker,!model.restricted {
+                RadialGradient(colors:[Color(red:0.11,green:0.22,blue:0.25),.ink],
+                               center:.topTrailing,startRadius:20,endRadius:1380)
+                quickChoices(picker)
+            }else if let t=b.selected {
                 let item=model.safe(t)
                 hero(item,backdrop:item.resumeBackdrop)
             }
@@ -154,7 +189,11 @@ extension Cinema {
             TimelineView(.everyMinute){tick in
                 Text(tick.date,style:.time).font(.system(size:27,weight:.semibold)).shadow(color:.black,radius:5,y:2)
             }.frame(width:230,alignment:.trailing).offset(x:1607,y:59)
-            if model.toolbar && model.side==nil {
+            if !model.restricted,b.row==0,model.posterReady {
+                Label("Ask Luma",systemImage:"arrow.up.circle")
+                    .font(.system(size:24,weight:.semibold)).padding(.horizontal,20).frame(height:50)
+                    .background(.black.opacity(0.56),in:Capsule()).offset(x:303,y:51)
+            }else if model.toolbar && model.side==nil && model.homePicker==nil {
                 Label("Home options",systemImage:"slider.horizontal.3").font(.system(size:24,weight:.semibold))
                     .padding(.horizontal,22).padding(.vertical,12).foregroundStyle(Color.ink).background(.white,in:Capsule()).offset(x:312,y:51)
             }

@@ -10,6 +10,13 @@ enum FocusLabels {
     static func menu(_ menu:SheetMenu)->String {
         guard menu.items.indices.contains(menu.cursor) else{return menu.title}
         let entry=menu.items[menu.cursor]
+        if let group=menu.currentGroup {
+            if menu.onGroups {
+                return phrase([menu.title,group.name,"Group","Press Right for settings"])
+            }
+            let position="\(menu.cursor-group.rows.lowerBound+1) of \(group.rows.count)"
+            return phrase([menu.title,group.name,entry.name,entry.value ?? "",position])
+        }
         let hint=menu.isIndex ? menu.indexTitles[menu.cursor]:""
         let state=entry.icon=="checkmark" && entry.name != "Done" ? "Selected":""
         let position=menu.items.count>1 ? "\(menu.cursor+1) of \(menu.items.count)":""

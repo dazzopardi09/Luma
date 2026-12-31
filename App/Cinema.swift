@@ -97,6 +97,7 @@ struct RemoteSurface<Content:View>:View {
     var menuAction:(()->Void)?=nil
     var repeatMove:((Direction,Int)->Void)?
     var slide:((Double,Double,Double)->Void)?
+    var holdEnded:((Direction,Bool)->Void)?=nil
     @Environment(\.scenePhase) private var phase
     @StateObject private var holds=RemoteHold()
     @ViewBuilder let content:()->Content
@@ -125,12 +126,15 @@ struct RemoteSurface<Content:View>:View {
             // Group can replace its anchor when Back passes through to tvOS,
             // leaving the next hold to be delivered as a single tap.
             ZStack {
-                if let back {surface.onExitCommand(perform:back)}
+                if let back {surface.onExitCommand {
+                    if holdEnded != nil {holds.stop()}
+                    back()
+                }}
                 else {surface}
             }.onPlayPauseCommand(perform:play)
             .background(HoldAttachment(handler:holds,enabled:allowHold && phase == .active,step:{direction,repeatIndex in
                 if let repeatMove {repeatMove(direction,repeatIndex)}else{move(direction)}
-            },slide:slide,options:menuAction))
+            },slide:slide,options:menuAction,holdEnded:holdEnded))
         }.ignoresSafeArea()
     }
 }
@@ -138,7 +142,12 @@ struct MenuView:View {
     let menu:SheetMenu
     var playback=false
     var body:some View{
-        if let prompt=menu.advisorPrompt {
+        if let group=menu.currentGroup {
+            ZStack {
+                Color.black.opacity(0.74)
+                SettingsPanel(menu:menu,group:group)
+            }
+        }else if let prompt=menu.advisorPrompt {
             ZStack {
                 Color.ink.ignoresSafeArea()
                 HStack(spacing:88) {
@@ -203,6 +212,104 @@ struct MenuView:View {
         }.foregroundStyle(.white)
     }
 }
+private struct SettingsPanel:View {
+    let menu:SheetMenu
+    let group:SettingsGroup
+    var body:some View {
+        VStack(alignment:.leading,spacing:26) {
+            HStack(alignment:.firstTextBaseline) {
+                Text("Settings").font(.system(size:46,weight:.bold))
+                Spacer()
+                if let build=menu.settingsBuild {
+                    Text("Luma "+build).font(.system(size:25,weight:.medium)).foregroundStyle(.white.opacity(0.72))
+                }
+            }
+            Divider().overlay(.white.opacity(0.13))
+            HStack(alignment:.top,spacing:32) {
+                VStack(spacing:8) {
+                    ForEach(menu.groups.indices,id:\.self) {i in
+                        groupLabel(menu.groups[i],active:i==menu.groupIndex)
+                    }
+                }.frame(width:385)
+                Divider().overlay(.white.opacity(0.13))
+                VStack(spacing:8) {
+                    ForEach(group.rows,id:\.self) {i in
+                        row(menu.items[i],focused:!menu.onGroups && menu.cursor==i)
+                    }
+                }.frame(width:773)
+            }.frame(height:448,alignment:.top)
+            Label(menu.onGroups ? "Choose a setting":"Jump to a group",
+                  systemImage:menu.onGroups ? "arrow.right.circle":"arrow.left.circle")
+                .font(.system(size:25,weight:.medium)).foregroundStyle(.white.opacity(0.75))
+        }
+        .frame(width:1224)
+        .padding(.horizontal,48).padding(.vertical,40)
+        .foregroundStyle(.white)
+        .background(Color(red:0.085,green:0.105,blue:0.14),in:RoundedRectangle(cornerRadius:32))
+    }
+    private func groupLabel(_ section:SettingsGroup,active:Bool)->some View {
+        let focused=menu.onGroups && active
+        return HStack(spacing:16) {
+            Image(systemName:section.icon).frame(width:36)
+            Text(section.name).lineLimit(1).minimumScaleFactor(0.85)
+            Spacer(minLength:0)
+        }
+        .font(.system(size:29,weight:.semibold))
+        .padding(.horizontal,18).frame(height:68)
+        .foregroundStyle(focused ? Color.ink:(active ? Color.amber:Color.white.opacity(0.8)))
+        .background(focused ? Color.white:(active ? Color.amber.opacity(0.12):Color.clear),
+                    in:RoundedRectangle(cornerRadius:15))
+    }
+    private func row(_ entry:Choice,focused:Bool)->some View {
+        HStack(spacing:18) {
+            Image(systemName:entry.icon).frame(width:38)
+            Text(entry.name).lineLimit(1).minimumScaleFactor(0.78)
+            Spacer(minLength:0)
+            if let value=entry.value {
+                Text(value).foregroundStyle(focused ? Color.ink.opacity(0.77):Color.amber)
+                    .font(.system(size:27,weight:.semibold)).lineLimit(1)
+            }
+        }
+        .font(.system(size:29,weight:.medium))
+        .padding(.horizontal,20).frame(height:68)
+        .foregroundStyle(focused ? Color.ink:Color.white)
+        .background(focused ? Color.white:Color.clear,in:RoundedRectangle(cornerRadius:15))
+    }
+}
+
+private struct ClaudeKeyEntry:View {
+    let owner:String
+    @ObservedObject var model:Catalog
+    @State private var value=""
+    @State private var warning=""
+    @Environment(\.scenePhase) private var phase
+    private func cancel(){value="";model.claudeSetup=nil}
+    private func save(){
+        do{try model.storeClaude(value,owner:owner);value=""}
+        catch {value="";warning=(error as? ClaudeError)?.message ?? PlanError.storage.message}
+    }
+    var body:some View {
+        ZStack {
+            Color.ink.ignoresSafeArea()
+            VStack(alignment:.leading,spacing:30){
+                Brand()
+                Text("Connect Claude").font(.system(size:55,weight:.bold))
+                Text("Create a developer API key in Claude Console. Enter it here once using the Apple TV keyboard. Keep passwords and sign-in codes out of this field.")
+                SecureField("Claude API key",text:$value)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                Text("The key stays in Keychain on this Apple TV and goes only to Anthropic when you ask Claude. Anyone using this profile can make requests. API charges may apply.")
+                    .foregroundStyle(.secondary)
+                if !warning.isEmpty {Text(warning).foregroundStyle(Color.amber)}
+                HStack(spacing:38){
+                    Button("Save key",action:save).disabled(value.isEmpty)
+                    Button("Cancel",action:cancel)
+                }
+            }.font(.system(size:29)).frame(width:1160)
+        }.onExitCommand(perform:cancel)
+         .onChange(of:phase){_,current in if current == .background {cancel()}}
+         .onDisappear{value=""}
+    }
+}
 struct SearchBox:View {
     @Environment(\.dismiss) var dismiss
     @State var query:String
@@ -239,21 +346,22 @@ struct Cinema:View {
         _model=StateObject(wrappedValue:Catalog(server,disconnect,files))
     }
     var body:some View{
-        RemoteSurface(back:model.canExit ? nil:{model.back()},move:model.move,select:{model.select()},play:{model.select(quick:true)},allowHold:!model.editingMatch && model.repair?.confirming != true && model.sportsCode==nil && model.sportPlayer==nil && !model.keyboard && model.play==nil && model.trailerPlayer==nil && model.pending==nil && model.error==nil && !model.naming && !model.switching,menuAction:holdAction){
+        RemoteSurface(back:model.canExit ? nil:{model.back()},move:model.move,select:{model.select()},play:{model.select(quick:true)},allowHold:model.claudeSetup==nil && !model.homeInputActive && !model.editingMatch && model.repair?.confirming != true && model.sportsCode==nil && model.sportPlayer==nil && !model.keyboard && model.play==nil && model.trailerPlayer==nil && model.pending==nil && model.error==nil && !model.naming && !model.switching,menuAction:holdAction){
             ZStack{
                 Color.ink
                 if let d=model.detail {
                     DetailBackdrop(api:model.api,title:model.safe(d.title),soft:model.soft)
                     TitlePage(model:model,scene:LibraryShelves.visible(d,model.spoilers))
                 }else{
-                    if model.isHome {spotlight}
+                    if let ask=model.ask {AskView(flow:ask,api:model.api,services:model.preferred)}
+                    else if model.isHome {spotlight}
                     else if model.tabbed {libraryPage}
                     else if model.isSports {SportsPage(model:model)}
                     else {
                         backdrop
                         page.offset(x:75)
                     }
-                    navigationOverlay
+                    if model.ask==nil {navigationOverlay}
                 }
                 if let provider=model.sportsCode {SportScan(provider:provider)}
                 if let message=model.feedback,!model.isSports {
@@ -272,12 +380,29 @@ struct Cinema:View {
                         VStack(spacing:28){
                             if model.pending != nil{ProgressView()}
                             Text(note).font(.system(size:34,weight:.semibold)).multilineTextAlignment(.center)
-                            Text((model.savingWatch || model.savingRepair) ? "Waiting for Plex to confirm" : model.sentToPlayer ? "Back ends automatic return only" : (model.pending != nil ? "Back to cancel":"Select to return")).foregroundStyle(Color.amber).font(.system(size:25))
+                            Text((model.savingWatch || model.savingRepair || model.savingRecording) ? "Waiting for Plex to confirm" : model.sentToPlayer ? "Back ends automatic return only" : (model.pending != nil ? "Back to cancel":"Select to return")).foregroundStyle(Color.amber).font(.system(size:25))
                         }.frame(width:740).padding(54).background(Color.ink,in:RoundedRectangle(cornerRadius:28))
                     }
                 }
             }.foregroundStyle(.white).accessibilityElement(children:.ignore).accessibilityLabel(accessibilityName)
                 .accessibilityHint(Text(verbatim:model.posterSummary ?? ""))
+        }
+        .disabled(model.homeInputActive)
+        .overlay {
+            // A real text field must be the sole focus target for tvOS
+            // dictation. Never nest it inside the remote's catch-all button.
+            if model.homeInputActive,let picker=model.homePicker {
+                GeometryReader {geo in
+                    ZStack(alignment:.topLeading) {
+                        Color.clear.allowsHitTesting(false)
+                        HomeVoiceControl(model:model,picker:picker)
+                            .frame(width:1315,height:72).offset(x:505,y:122)
+                    }
+                    .frame(width:1920,height:1080)
+                    .scaleEffect(min(geo.size.width/1920,geo.size.height/1080))
+                    .frame(width:geo.size.width,height:geo.size.height)
+                }.ignoresSafeArea()
+            }
         }
         .task(id:model.markerQuery){ [query=model.markerQuery] in await model.loadListingMarkers(query) }
         .onAppear{if !loaded{loaded=true;model.home(welcome:welcome)
@@ -300,10 +425,17 @@ struct Cinema:View {
         .onChange(of:model.screen.selected?.id){_,_ in model.prefetch()}
         .onDisappear {model.pauseWarmup()}
         .fullScreenCover(isPresented:$model.settingUpRoom,onDismiss:{model.setup()}){RoomSetup(model:model)}
+        .fullScreenCover(item:$model.claudeSetup){setup in ClaudeKeyEntry(owner:setup.id,model:model)}
         .fullScreenCover(isPresented:$model.editingMatch){SearchBox(query:model.repair?.query ?? "",matching:true,submit:model.searchMatch)}
         .fullScreenCover(isPresented:$model.naming){SearchBox(query:"",collection:true,submit:model.createGroup)}
         .fullScreenCover(isPresented:$model.switching){FamilyPicker(server:model.api.server,sections:model.sections,manage:model.managePeople,choose:chooseProfile)}
-        .fullScreenCover(isPresented:$model.keyboard){SearchBox(query:model.isStreaming ? model.screen.query:model.originalSearch,streaming:model.isStreaming,submit:model.search)}
+        .fullScreenCover(isPresented:$model.keyboard){
+            if let ask=model.ask {
+                AskField(words:ask.words,source:ask.request.service,services:model.preferred){model.submitAsk($0,words:$1)}
+            }else{
+                SearchBox(query:model.isStreaming ? model.screen.query:model.originalSearch,streaming:model.isStreaming,submit:model.search)
+            }
+        }
         .fullScreenCover(item:$model.trailerPlayer){clip in
             TrailerPlayer(clip:clip){failed in model.finishTrailer(clip,failed:failed)}.ignoresSafeArea()
         }
@@ -348,6 +480,14 @@ struct Cinema:View {
         }
         if model.usingLetters {return "Jump to "+(model.screen.selectedLetter ?? "")+", Select to browse, Back to cancel"}
         if model.isSports {return model.sports.selection}
+        if let ask=model.ask {
+            let options=ask.options(model.preferred)
+            return ask.heading+", "+(options.indices.contains(ask.cursor) ? options[ask.cursor]:"")
+        }
+        if model.isHome,model.toolbar,let picker=model.homePicker {
+            return (picker.mood?.rawValue ?? "Home options")+". "+picker.hint
+        }
+        if model.isSearch && model.toolbar {return model.askFocused ? "Ask Luma":model.screen.query.isEmpty && !model.restricted ? "Search by title":"Search and filter"}
         if model.toolbar,model.tabbed {
             let action=model.isStreaming ? "Search and services":model.isRecommended ? "Pick settings":"Sort and filter"
             guard model.folderTabs.indices.contains(model.folderCursor) else{return action}
@@ -375,7 +515,10 @@ struct Cinema:View {
                 Spacer()
                 if model.isSearch && !b.streamNotice.isEmpty && !b.rails.isEmpty {Text(b.streamNotice).font(.system(size:23,weight:.semibold)).lineLimit(1).foregroundStyle(Color.amber)}
                 if model.isHome && model.posterReady {Text("Hold Select for options").font(.system(size:22,weight:.medium)).foregroundStyle(.white).padding(.horizontal,18).padding(.vertical,10).background(.black.opacity(0.58),in:Capsule()).padding(.trailing,16)}
-                if model.collections {pill("Edit collection",icon:"square.stack",hot:model.toolbar && model.side==nil)}else {pill(model.isSearch ? "Search & filter":model.isHome || model.isList ? "Options":(b.filter==0 ? "Jump, sort & filter":["All","Unwatched","Watched","In progress"][min(3,max(0,b.filter))]+"  ·  Filters"),icon:model.isSearch ? "magnifyingglass":"slider.horizontal.3",hot:model.toolbar && model.side==nil)}
+                if model.isSearch && !model.restricted {
+                    pill(b.query.isEmpty ? "Search by title":"Search & filter",icon:"magnifyingglass",hot:model.toolbar && model.side==nil && !model.askFocused).fixedSize()
+                    pill("Ask Luma",icon:"sparkles",hot:model.toolbar && model.side==nil && model.askFocused).fixedSize()
+                }else if model.collections {pill("Edit collection",icon:"square.stack",hot:model.toolbar && model.side==nil)}else {pill(model.isSearch ? "Search & filter":model.isHome || model.isList ? "Options":(b.filter==0 ? "Jump, sort & filter":["All","Unwatched","Watched","In progress"][min(3,max(0,b.filter))]+"  ·  Filters"),icon:model.isSearch ? "magnifyingglass":"slider.horizontal.3",hot:model.toolbar && model.side==nil)}
             }.frame(height:68).padding(.bottom,20)
             if let raw=b.selected {
                 let selected=model.safe(raw)
@@ -413,8 +556,8 @@ struct Cinema:View {
                 }
             }else{
                 Spacer()
-                Text(model.collections ? "Build a collection":model.isList ? "Your list is empty":model.isSearch ? (!b.streamNotice.isEmpty ? b.streamNotice:b.query.isEmpty ? "Search your server":"No matching titles"):"No titles to show").font(.system(size:46,weight:.bold))
-                Text(model.collections ? "Hold Select on a poster, then choose Add to collection.":model.isList ? "Choose My List on a movie, show or episode.": "Select to change your search or filters.").font(.system(size:31)).foregroundStyle(.secondary)
+                Text(model.collections ? "Build a collection":model.isList ? "Your list is empty":model.isSearch ? (!b.streamNotice.isEmpty ? b.streamNotice:b.query.isEmpty ? (model.restricted ? "Search your server":"What would you like to watch?"):"No matching titles"):"No titles to show").font(.system(size:46,weight:.bold))
+                Text(model.collections ? "Hold Select on a poster, then choose Add to collection.":model.isList ? "Choose My List on a movie, show or episode.": model.isSearch && !model.restricted && b.query.isEmpty ? "Search for a title, or choose Ask Luma for a few ideas.":"Select to change your search or filters.").font(.system(size:31)).foregroundStyle(.secondary)
                 Spacer()
             }
             Spacer(minLength:0)

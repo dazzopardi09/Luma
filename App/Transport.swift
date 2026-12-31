@@ -17,13 +17,26 @@ struct SeekGesture {
     private(set) var target:Double
     let manual:Bool
     private(set) var repeats=0
+    private(set) var heldRight:Bool?
+    // Leave enough time for the press recogniser to distinguish a hold
+    // from a tap. Some TV remotes send repeats without a release event.
+    static let holdThreshold=0.26
+    static let tapWindow:UInt64=320_000_000
+    static let repeatWindow:UInt64=260_000_000
+    static func stride(for count:Int)->Double {
+        // Slow corrections at first, then a gradual ramp. At 8 Hz the old
+        // final step moved eight minutes in a single second.
+        let n=Double(min(max(count,1),33)-1)
+        return min(30,2+(n*n/32).rounded(.down))
+    }
     init(position:Double,manual:Bool=false) {
         anchor=position;target=position;self.manual=manual
     }
     mutating func step(right:Bool, duration:Double, forward:Int, backward:Int, held:Int) {
         let distance:Double
-        if held>0 { distance = held<=6 ? 5 : (held<=18 ? 15 : (held<=36 ? 30:60)) }
+        if held>0 { distance=Self.stride(for:held) }
         else { distance = manual ? 5 : Double(right ? forward:backward) }
+        heldRight=held>0 ? right:nil
         repeats=held
         target=Self.bound(target+(right ? distance : -distance),duration)
     }
@@ -38,7 +51,7 @@ struct SeekGesture {
         let seconds=points/width*(fine+(coarse-fine)*speed*speed)
         guard seconds.isFinite else{return}
         target=Self.bound(target+seconds,duration)
-        repeats=0
+        repeats=0;heldRight=nil
     }
     static func bound(_ value:Double,_ duration:Double)->Double {
         guard duration.isFinite,duration>1,value.isFinite else{return 0}
@@ -56,11 +69,38 @@ struct SeekGesture {
         return t
     }
 }
+// AVPlayer times are relative to the current on-device playlist. Plex
+// bookmarks and scrub targets are relative to the full original file.
+struct WindowSeek {
+    let local:Double
+    let buffered:Bool
+    init?(target:Double,origin:Double,loaded:[Range<Double>],seekable:[Range<Double>]) {
+        let t=target-origin
+        guard target.isFinite,target>=0,origin.isFinite,t.isFinite,t>=0 else{return nil}
+        if let ready=SeekGesture.localTime(target:target,origin:origin,loaded:loaded,seekable:seekable) {
+            local=ready;buffered=true
+        } else {
+            // A complete segment can still be on this TV even if AVPlayer
+            // has evicted it. Skip both edges of the rolling window.
+            guard seekable.contains(where:{
+                $0.lowerBound.isFinite && $0.upperBound.isFinite &&
+                t-$0.lowerBound>=1 && $0.upperBound-t>=1
+            }) else{return nil}
+            local=t;buffered=false
+        }
+    }
+}
+
 // A request to play does not guarantee that AVPlayer has advanced.
 // Accept a little clock jitter, but never save a jump to the live HLS edge.
 struct ResumeCheck {
     let anchor:Double
     private(set) var first:Double?
+    func canPlayNow(local:Double,origin:Double,loaded:[Range<Double>])->Bool {
+        guard local.isFinite,local>=0,origin.isFinite,anchor.isFinite,
+              abs(local+origin-anchor)<0.6 else{return false}
+        return loaded.contains{$0.contains(local) && $0.upperBound.isFinite && $0.upperBound-local>=0.75}
+    }
     mutating func advanced(to time:Double,after elapsed:Double)->Bool {
         let delta=time-anchor
         guard delta.isFinite,delta >= -0.6,delta<=max(0,elapsed)+1 else{return false}

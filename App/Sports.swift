@@ -57,7 +57,7 @@ struct SportsSettings:Codable,Equatable {
     var providers=Set<SportsApp>()
     var tuner:SportsTuner?
     var apps:[SportsApp] {SportsApp.allCases.filter(providers.contains)}
-    private static func key(_ server:PlexServer)->String {"plex."+server.scope+".sports.sources"}
+    static func key(_ server:PlexServer)->String {"plex."+server.scope+".sports.sources"}
     static func read(_ server:PlexServer,prefs:UserDefaults = .standard)->Self {
         guard server.viewer==nil,let data=prefs.data(forKey:key(server)),
               let value=try? JSONDecoder().decode(Self.self,from:data),
@@ -98,6 +98,8 @@ struct SportsTuner:Codable,Equatable {
 
 struct SportShow:Equatable {
     let title:String,start:Int,end:Int
+    // Only the exact airing from the selected Plex guide may be booked.
+    var guid="",kind="",channelKey="",device="",dvrID=""
     var offAir:Bool {
         let s=title.lowercased()
         return ["channel off air","channel off-air","no game today","sendepause","nessun evento in onda","signing off","off air","off-air","no match today","no event","no programme","no information","no program","channel offline","test pattern"].contains{ s.hasPrefix($0) }
@@ -178,10 +180,14 @@ struct SportsBoard {
     }
     var station:SportChannel? {let list=rows;return list.indices.contains(index) ? list[index]:nil}
     var tabIndex:Int {tabs.firstIndex(of:tab) ?? 0}
-    var linkTitle:String {selectedApp?.title ?? (refreshSelected ? "Refresh guide":"Manage sports")}
+    // The recorder sits above the existing app links. Right from a station
+    // goes straight to it, leaving Select and Hold Select unchanged.
+    var recordEnabled:Bool {guideEnabled}
+    var recordSelected:Bool {recordEnabled && link == -1}
+    var linkTitle:String {if recordSelected {return "Record & schedule"};return selectedApp?.title ?? (refreshSelected ? "Refresh guide":"Manage sports")}
     var selection:String {
         switch area {
-        case .links:return linkTitle
+        case .links:return recordSelected ? linkTitle+(station.map{", "+$0.label} ?? ""):linkTitle
         case .filters:return tab.rawValue
         case .stations:
             guard let c=station else{return tab.rawValue}
@@ -231,13 +237,13 @@ struct SportsBoard {
             if d == .left {return true}
             if d == .up {if index==0 {area = .filters}else{index-=1}}
             if d == .down {index=min(index+1,max(0,rows.count-1))}
-            if d == .right {area = .links}
+            if d == .right {area = .links;link=recordEnabled ? -1:0}
         case .links:
             if d == .left && !guideEnabled {return true}
             if d == .left {area=rows.isEmpty ? .filters:.stations}
             if d == .right {return false}
             if d == .down {link=min(manageIndex,link+1)}
-            if d == .up {if link==0 {if guideEnabled {area = .filters}}else{link-=1}}
+            if d == .up {if recordSelected {area = .filters;link=0}else if link>0 || recordEnabled {link-=1}}
         }
         return false
     }
@@ -279,7 +285,8 @@ struct SportsDVR {
                 guard let c=keyed[n],Self.normal(media.s("channelCallSign"))==c.name else{continue}
                 let start=media.i("beginsAt"),end=media.i("endsAt")
                 guard start>0,end>start,end-start<=172800 else{continue}
-                keyed[n]?.shows.append(SportShow(title:title,start:start,end:end))
+                keyed[n]?.shows.append(SportShow(title:title,start:start,end:end,
+                    guid:event.s("guid"),kind:event.s("type"),channelKey:media.s("channelID"),device:device,dvrID:dvrID))
             }
         }
         return keyed.values.map{c in

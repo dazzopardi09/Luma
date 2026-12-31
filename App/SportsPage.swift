@@ -18,6 +18,7 @@ extension Catalog {
             if !quick || sports.area != .stations {return}
         }
         if sports.area == .links {
+            if sports.recordSelected { if !quick { openRecorder() }; return }
             guard let app=sports.selectedApp else{
                 if sports.refreshSelected {sportsRefresh+=1} else {setupSports(SportsSettings.read(api.server))}
                 return
@@ -109,9 +110,10 @@ struct SportsPage:View {
             HStack(spacing:44) {
                 if board.area == .stations,let channel=board.station {
                     Label(board.guideMissing && !channel.available(board.now) ? "Guide unavailable":channel.action(board.now),systemImage:channel.available(board.now) ? "play.fill":"clock")
+                    Label("Record & schedule",systemImage:"arrow.right")
                     Label(board.stars.contains(channel.id) ? "Hold Select to remove":"Hold Select to save",systemImage:"star")
                 }else if board.area == .links {
-                    Label(board.linkTitle,systemImage:refreshSelected ? "arrow.clockwise":board.selectedApp==nil ? "slider.horizontal.3":"arrow.up.right")
+                    Label(board.linkTitle,systemImage:board.recordSelected ? "record.circle":refreshSelected ? "arrow.clockwise":board.selectedApp==nil ? "slider.horizontal.3":"arrow.up.right")
                 }else {
                     Label("Choose a filter",systemImage:"arrow.left.arrow.right")
                     Label(board.rows.isEmpty ? "Sports app":"Browse channels",systemImage:"arrow.down")
@@ -198,6 +200,21 @@ struct SportsPage:View {
     var services:some View {
         VStack(alignment:.leading,spacing:12) {
             Text("MY SPORTS").tracking(2).font(.system(size:21,weight:.bold)).foregroundStyle(tint).frame(height:35)
+            if board.recordEnabled {
+                let active = focused && board.area == .links && board.recordSelected
+                HStack(spacing: 14) {
+                    Image(systemName: "record.circle").font(.system(size:30))
+                        .foregroundStyle(active ? Color.red : Color(red:1,green:0.42,blue:0.4))
+                    VStack(alignment:.leading,spacing:4) {
+                        Text("Record & schedule").font(.system(size:25,weight:.bold))
+                        Text(board.station?.label ?? "Plex DVR").font(.system(size:20,weight:.medium))
+                            .lineLimit(1).foregroundStyle(active ? Color.ink.opacity(0.8) : tint)
+                    }
+                    Spacer(minLength:0)
+                }.padding(.horizontal,22).frame(width:376,height:86)
+                .background(active ? Color.white:Color.white.opacity(0.09),in:RoundedRectangle(cornerRadius:17))
+                .foregroundStyle(active ? Color.ink:Color.white)
+            }
             ForEach(board.apps.indices,id:\.self){i in
                 let app=board.apps[i]
                 let hot=focused && board.area == .links && board.link==i
@@ -208,7 +225,7 @@ struct SportsPage:View {
                     }
                     Spacer()
                     Image(systemName:"arrow.up.right").font(.system(size:23,weight:.semibold))
-                }.padding(.horizontal,24).frame(width:376,height:105)
+                }.padding(.horizontal,24).frame(width:376,height:92)
                 .background(hot ? Color.white:Color(red:0.08,green:0.26,blue:0.35),in:RoundedRectangle(cornerRadius:18))
                 .foregroundStyle(hot ? Color.ink:.white)
             }
@@ -246,6 +263,177 @@ struct SportScan:View {
                 }
                 Text("Press Back to return to Sports").font(.system(size:24,weight:.semibold)).foregroundStyle(Color.amber)
             }
+        }
+    }
+}
+
+extension Catalog {
+    private func recorder() throws -> SportsFeed {
+        guard isSports, !restricted, sports.recordEnabled else { throw RecordingIssue.access }
+        return try SportsFeed.configured(api)
+    }
+
+    private func recordingRequest(_ message: String, work: @escaping (SportsFeed) async throws -> Void) {
+        guard isSports, pending == nil, !savingRecording else { return }
+        run(message) {
+            do { try await work(self.recorder()) }
+            catch {
+                guard !Task.isCancelled, self.isSports else { return }
+                var issue = error as? RecordingIssue ?? .failed
+                if let plex = error as? PlexProblem {
+                    switch plex {
+                    case .login, .declined: issue = .access
+                    case .missing: issue = .changed
+                    default: break
+                    }
+                }
+                self.display("Plex DVR", [Choice("Close", "xmark") {}])
+                self.panel?.note = issue.errorDescription
+            }
+        }
+    }
+
+    private var recordingFolderKey: String { scope + "sport.lastRecordingLibrary" }
+
+    func openRecorder() {
+        guard isSports, sports.recordEnabled, !restricted else { return }
+        let now = Int(Date().timeIntervalSince1970)
+        var choices = [Choice]()
+        if let channel = sports.station {
+            for (prefix, event) in [("Now", channel.current(now)), ("Next", channel.next(now))] {
+                if let event, let airing = SportAiring(channel, event, at: now) {
+                    choices.append(Choice(prefix+" · "+event.title, "record.circle") { self.prepareRecording(airing) })
+                }
+            }
+            choices.append(Choice("Browse seven-day guide", "calendar") { self.recordingDays(channel) })
+        }
+        choices.append(Choice("Scheduled sport", "clock") { self.showBookings() })
+        if let id = prefs.string(forKey: recordingFolderKey), let library = sections.first(where: { $0.id == id }) {
+            choices.append(Choice("Recently added in "+library.title, "play.rectangle") { self.recordingLibrary(library) })
+        }
+        display(sports.station?.label ?? "Plex DVR", choices)
+        panel?.note = sports.station == nil ? "Select a channel under Plex Live TV to choose a broadcast." :
+            "Choose one broadcast to record on your Plex server. You can review the library and extra time first."
+    }
+
+    private func recordingLibrary(_ library: Section) {
+        recordingRequest("Checking "+library.title) { _ in
+            let items = try await self.api.page("/library/sections/"+library.id+"/all",
+                params: ["sort":"addedAt:desc","type":library.type == "show" ? "4":"1"], count: 30).0
+            try Task.checkCancellation()
+            let rows = items.filter(\.playable).map { item in
+                Choice(item.type == "episode" ? item.display+" · "+item.name : item.name, "play.rectangle") { self.show(item) }
+            }
+            self.display("Recently added in "+library.title, rows.isEmpty ? [Choice("Close", "xmark") {}] : rows)
+            self.panel?.note = "This includes other additions to the library. Plex adds finished recordings after processing."
+        }
+    }
+
+    private func recordingDays(_ channel: SportChannel) {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let days = (0..<7).compactMap { n -> Choice? in
+            guard let date = calendar.date(byAdding: .day, value: n, to: today),
+                  let end = calendar.date(byAdding: .day, value: 1, to: date) else { return nil }
+            let label = date.formatted(.dateTime.weekday(.wide).day().month(.wide))
+            return Choice(n == 0 ? "Today · "+label : label, "calendar") {
+                self.recordingRequest("Reading the guide") { feed in
+                    let now = Int(Date().timeIntervalSince1970)
+                    let start = max(now, Int(date.timeIntervalSince1970))
+                    let until = Int(end.timeIntervalSince1970)
+                    let channels = try await feed.recordingGuide(from: start, to: until)
+                    try Task.checkCancellation()
+                    guard let station = channels.first(where: { $0.id == channel.id }) else { throw RecordingIssue.changed }
+                    var seen = Set<Int>()
+                    let rows = station.shows.compactMap { event -> Choice? in
+                        guard event.start < until, (n == 0 || event.start >= start),
+                              let airing = SportAiring(station, event, at: now),
+                              seen.insert(event.start).inserted else { return nil }
+                        return Choice(event.time(event.start)+" · "+event.title, "record.circle") { self.prepareRecording(airing) }
+                    }
+                    self.display(label, rows.isEmpty ? [Choice("Choose another day", "calendar") { self.recordingDays(station) }] : rows)
+                    self.panel?.note = station.label + (rows.isEmpty ? " · No recordable programmes listed for this day." : " · Select a programme to review recording options.")
+                }
+            }
+        }
+        display("Guide · "+channel.label, days)
+        panel?.note = "Times are local. Days with no guide data won’t have programmes to record."
+    }
+
+    private func showBookings() {
+        recordingRequest("Reading the Plex schedule") { feed in
+            let stations = try await feed.load(time: Int(Date().timeIntervalSince1970), guide: false).1
+            let rows = try await feed.scheduledSports().compactMap { booking -> Choice? in
+                guard let station = stations.first(where: { $0.number == booking.number && $0.name == booking.station }) else { return nil }
+                let start = Date(timeIntervalSince1970: Double(booking.start)).formatted(date: .abbreviated, time: .shortened)
+                let end = Date(timeIntervalSince1970: Double(booking.end)).formatted(date: .omitted, time: .shortened)
+                let day = Date(timeIntervalSince1970: Double(booking.start)).formatted(.dateTime.weekday(.abbreviated).hour().minute())
+                let icon = booking.conflict ? "exclamationmark.triangle" : booking.confirmed ? "clock" : "questionmark.circle"
+                return Choice(day+" · "+booking.title, icon) {
+                    self.display(booking.title, [Choice("Close", "xmark") {}])
+                    self.panel?.note = booking.label+" · "+station.label+"\n"+start+" – "+end+"\nManage or cancel this recording in Plex."
+                }
+            }
+            try Task.checkCancellation()
+            self.display("Scheduled sport", rows.isEmpty ? [Choice("Close", "xmark") {}] : rows)
+            self.panel?.note = rows.isEmpty ? "No sports recordings found on these channels." : "Select a programme to see its channel and status. Manage recordings in Plex."
+        }
+    }
+
+    private func prepareRecording(_ airing: SportAiring) {
+        recordingRequest("Checking recording options") { feed in
+            let plan = try await feed.recordingPlan(for: airing, now: Int(Date().timeIntervalSince1970))
+            try Task.checkCancellation()
+            let preferred = self.prefs.string(forKey: self.recordingFolderKey)
+            self.recordingOptions(plan, plan.libraries.first(where: { $0.id == preferred }) ?? plan.libraries[0], extra: 0)
+        }
+    }
+
+    private func recordingOptions(_ plan: RecordingPlan, _ library: RecordingLibrary, extra: Int) {
+        let airing = plan.airing, show = airing.show
+        let padding = extra == 0 ? "None" : "\(extra) min"
+        var options = [Choice]()
+        if plan.libraries.count > 1 {
+            options.append(Choice("Save to · "+library.name, "folder") {
+                self.display("Recording library", plan.libraries.map { target in
+                    Choice(target.name, target == library ? "checkmark" : "folder") {
+                        self.recordingOptions(plan, target, extra: extra)
+                    }
+                })
+                self.panel?.cursor = plan.libraries.firstIndex(of: library) ?? 0
+                self.panel?.note = "Choose the Plex library that will hold the finished recording."
+            })
+        }
+        options.append(Choice("Extra time · "+padding, "timer") {
+            self.display("Extra time", RecordingPlan.extraMinutes.map { minutes in
+                Choice(minutes == 0 ? "Finish on time" : "Add \(minutes) minutes", minutes == extra ? "checkmark" : "timer") {
+                    self.recordingOptions(plan, library, extra: minutes)
+                }
+            })
+            self.panel?.cursor = RecordingPlan.extraMinutes.firstIndex(of: extra) ?? 0
+            self.panel?.note = "Allow time for extra play or a late finish. Plex will need the tuner for longer."
+        })
+        let live = show.start <= Int(Date().timeIntervalSince1970)
+        options.insert(Choice(live ? "Record from now" : "Schedule once", "record.circle") {
+            self.submitRecording(plan, library, extra: extra)
+        }, at: 0)
+        options.append(Choice("Cancel", "xmark") {})
+        display(show.title, options)
+        panel?.note = airing.channel.label+" · "+airing.dateLabel+" · "+show.interval+"\nSave to "+String(library.name.prefix(54))+" · Extra time · "+padding +
+            (live ? "\nThe part already shown won’t be recorded." : "\nLeave Plex and the tuner on. The Apple TV can sleep.")
+        panel?.replacesTrail = true
+    }
+
+    private func submitRecording(_ plan: RecordingPlan, _ library: RecordingLibrary, extra: Int) {
+        recordingRequest("Scheduling with Plex") { feed in
+            self.savingRecording = true
+            defer { self.savingRecording = false }
+            let booking = try await feed.record(plan, library: library, extra: extra)
+            try Task.checkCancellation()
+            self.prefs.set(library.id, forKey: self.recordingFolderKey)
+            self.display(booking.label, [Choice("Done", "checkmark") {}])
+            self.panel?.note = String(plan.airing.show.title.prefix(82))+"\n"+plan.airing.dateLabel+" · "+plan.airing.show.interval +
+                (extra == 0 ? "" : " + \(extra) min")+"\nAfter processing, watch in "+String(library.name.prefix(54))+"."
         }
     }
 }

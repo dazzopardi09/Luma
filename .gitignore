@@ -56,3 +56,6 @@ __pycache__/
 ._*
 /.luma-pair-*/
 LumaSetup.bin
+LumaPlan.json
+LumaReply-*.json
+*.result

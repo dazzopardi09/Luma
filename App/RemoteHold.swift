@@ -27,6 +27,7 @@ import UIKit
     private var ignoreUntil=0.0
     private let arrows:[(UIPress.PressType,Direction)]=[(.leftArrow,.left),(.rightArrow,.right),(.upArrow,.up),(.downArrow,.down)]
     var step:((Direction,Int)->Void)?
+    var holdEnded:((Direction,Bool)->Void)?
     var singleAllowed:Bool {!dragging && active==nil && ProcessInfo.processInfo.systemUptime>=ignoreUntil}
     func attach(_ target:UIWindow?) {
         guard target !== window else{return}
@@ -51,7 +52,9 @@ import UIKit
         for (kind,_) in arrows {
             let g=UILongPressGestureRecognizer(target:self,action:#selector(hold(_:)))
             g.allowedTouchTypes=[];g.allowedPressTypes=[NSNumber(value:kind.rawValue)]
-            g.minimumPressDuration=0.32;g.cancelsTouchesInView=false
+            let seeking=holdEnded != nil && (kind == .leftArrow || kind == .rightArrow)
+            g.minimumPressDuration=seeking ? SeekGesture.holdThreshold:0.32
+            g.cancelsTouchesInView=false
             g.delaysTouchesBegan=false;g.delaysTouchesEnded=false;g.delegate=self
             recognizers.append(g);target.addGestureRecognizer(g)
         }
@@ -98,13 +101,18 @@ import UIKit
                     do {try await Task.sleep(nanoseconds:count<5 ? 160_000_000:125_000_000)} catch{return}
                 }
             }
-        } else if g===active && g.state != .changed {stop()}
+        } else if g===active && g.state != .changed {
+            let cancelled=g.state != .ended
+            stop()
+            holdEnded?(arrows[i].1,cancelled)
+        }
     }
 }
 struct HoldAttachment:UIViewRepresentable {
     let handler:RemoteHold,enabled:Bool,step:(Direction,Int)->Void
     let slide:((Double,Double,Double)->Void)?
     var options:(()->Void)?=nil
+    var holdEnded:((Direction,Bool)->Void)?=nil
     final class Anchor:UIView {
         weak var handler:RemoteHold?
         var enabled=false
@@ -114,13 +122,13 @@ struct HoldAttachment:UIViewRepresentable {
         }
     }
     func makeUIView(context:Context)->Anchor {
-        let v=Anchor();v.isUserInteractionEnabled=false;handler.options=options;v.handler=handler;return v
+        let v=Anchor();v.isUserInteractionEnabled=false;handler.options=options;handler.holdEnded=holdEnded;v.handler=handler;return v
     }
     func updateUIView(_ v:Anchor,context:Context){
-        v.enabled=enabled;handler.step=step;handler.slide=slide;handler.options=options
+        v.enabled=enabled;handler.step=step;handler.slide=slide;handler.options=options;handler.holdEnded=holdEnded
         handler.attach(enabled ? v.window:nil)
     }
     static func dismantleUIView(_ v:Anchor,coordinator:()) {
-        v.handler?.attach(nil);v.handler?.step=nil;v.handler?.slide=nil;v.handler?.options=nil;v.handler=nil
+        v.handler?.attach(nil);v.handler?.step=nil;v.handler?.slide=nil;v.handler?.options=nil;v.handler?.holdEnded=nil;v.handler=nil
     }
 }

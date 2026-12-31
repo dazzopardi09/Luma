@@ -23,7 +23,7 @@ extension Title {
         year=d.s("year");badge=type=="show" ? "Series":"Movie"
         genres=d.many("Genre").map{$0.s("tag")}
         providerIDs=d.many("Guid").map{$0.s("id").replacingOccurrences(of:"://",with:":")}
-        duration=0;offset=0;watched=false;mediaCount=0;editions=[];markers=[];chapters=[]
+        duration=Double(d.i("duration"))/1000;offset=0;watched=false;mediaCount=0;editions=[];markers=[];chapters=[]
     }
 }
 enum Service:String,CaseIterable {
@@ -228,7 +228,7 @@ struct Discover {
     }
     func metadata(_ title:Title) async ->Title {
         guard title.online,let id=title.discoverID,
-              let row=try? await read("/library/metadata/"+id).many("Metadata").first,
+              let row=try? await read("/library/metadata/"+id,["includeGuids":"1"]).many("Metadata").first,
               let item=Title.fromListing(row),item.guid==title.guid else{return title}
         return item
     }

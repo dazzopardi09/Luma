@@ -4,7 +4,10 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 source Scripts/environment.sh
 ulimit -c 0
-for test in focus watch transport streaming trailers handoff next sports repair episodes; do
+python3 -IB Tests/PlanHelperCheck.py
+xcrun --sdk macosx swiftc -DLOCAL_COMPANION_TEST -swift-version 5 -parse-as-library App/{PlanAccess,PlanAPI,Claude}.swift Tests/PlanCheck.swift -o .build/tests/plan-test
+.build/tests/plan-test
+for test in focus watch transport streaming trailers handoff next sports repair episodes recordings; do
     echo "== $test =="
     bash "Tests/$test.sh"
 done

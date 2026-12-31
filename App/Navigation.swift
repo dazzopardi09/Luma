@@ -168,13 +168,39 @@ struct Browse {
 }
 struct Choice {
     var name:String,icon:String
+    var value:String?
     var act:()->Void
     init(_ title:String,_ symbol:String="chevron.right",_ perform:@escaping ()->Void){
         name=title;icon=symbol;act=perform
     }
+    init(_ title:String,_ symbol:String,value:String,_ perform:@escaping ()->Void){
+        self.init(title,symbol,perform)
+        self.value=value
+    }
 }
+
+struct SettingsGroup {
+    let name:String
+    let icon:String
+    let rows:Range<Int>
+}
+
 struct SheetMenu {
-    let title:String,items:[Choice]
+    // Rows keep their normal order. The group list is a shortcut, not another menu.
+    var settingsBuild:String?
+    var groups=[SettingsGroup]()
+    var onGroups=false
+    var groupIndex:Int? {groups.firstIndex{$0.rows.contains(cursor)}}
+    var currentGroup:SettingsGroup? {groupIndex.map{groups[$0]}}
+    mutating func addGroup(_ name:String,_ icon:String,_ choices:[Choice]) {
+        guard !choices.isEmpty else{return}
+        let first=items.count
+        items+=choices
+        groups.append(SettingsGroup(name:name,icon:icon,rows:first..<items.count))
+    }
+    var replacesTrail=false
+    let title:String
+    var items:[Choice]
     var note:String?
     var advisorPrompt:String?
     var cursor=0
@@ -182,6 +208,15 @@ struct SheetMenu {
     static let width=7
     var isIndex:Bool {!indexTitles.isEmpty && items.count==indexTitles.count}
     mutating func move(_ d:Direction){
+        if let active=groupIndex {
+            if d == .left {onGroups=true;return}
+            if d == .right {onGroups=false;return}
+            if onGroups {
+                let next=active+(d == .up ? -1:1)
+                if groups.indices.contains(next) {cursor=groups[next].rows.lowerBound}
+                return
+            }
+        }
         if isIndex {
             let width=Self.width
             switch d {

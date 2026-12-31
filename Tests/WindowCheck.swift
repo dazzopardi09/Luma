@@ -1,7 +1,7 @@
 import Foundation
 import AVFoundation
 
-// Exercise the actual HTTP player with the same 18-segment window as Player.m.
+// Exercise the actual HTTP player with the same 26-segment combined window as Player.m.
 // Publishing stops when the consumer stops acknowledging complete segments.
 final class Window:@unchecked Sendable {
     private let folder:URL
@@ -17,12 +17,12 @@ final class Window:@unchecked Sendable {
         try publish(6)
     }
     func received(_ number:Int32) {
-        do{try publish(Int(number)+8)}catch{print("playlist failure");exit(2)}
+        do{try publish(Int(number)+14)}catch{print("playlist failure");exit(2)}
     }
     private func publish(_ end:Int)throws{
         let high=min(parts.count,end)
         guard high>published else{return}
-        let low=max(0,high-18)
+        let low=max(0,high-26)
         var text=header.replacingOccurrences(of:"#EXT-X-MEDIA-SEQUENCE:0\n",with:"#EXT-X-MEDIA-SEQUENCE:\(low)\n")
         for entry in parts[low..<high]{text+="#EXTINF:"+entry}
         try text.write(to:folder.appendingPathComponent("play.m3u8"),atomically:true,encoding:.utf8)

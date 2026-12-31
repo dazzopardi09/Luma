@@ -49,7 +49,12 @@ import Foundation
     func playPause(){
         guard !closed else{return}
         // A seek is asynchronous. Carry the request through to ready().
-        if busy {if paused {paused=false};return}
+        if busy {
+            // A second press during a jump must be able to pause again.
+            if destination != nil {paused.toggle()}
+            else if paused {paused=false}
+            return
+        }
         if scrub != nil {
             paused=false
             commitSeek()
@@ -83,20 +88,36 @@ import Foundation
         scrub=gesture;selected=1;reveal()
         guard !gesture.manual else{return}
         commitTask=Task{[weak self] in
-            do {try await Task.sleep(nanoseconds:held==0 ? 490_000_000:320_000_000)}catch{return}
+            do {try await Task.sleep(nanoseconds:held==0 ? SeekGesture.tapWindow:SeekGesture.repeatWindow)}catch{return}
             guard !Task.isCancelled else{return}
             self?.commitSeek()
         }
+    }
+    func finishHold(_ direction:Direction,_ cancelled:Bool){
+        guard let gesture=scrub,!gesture.manual,!busy,!closed,
+              direction == .left || direction == .right,
+              gesture.heldRight==(direction == .right) else{return}
+        if cancelled {cancelGesture();buttons=false;selected=0;reveal()}
+        else {commitSeek()}
     }
     func commitSeek(){
         guard let gesture=scrub,!busy,!closed else{return}
         commitTask?.cancel();commitTask=nil;scrub=nil
         let goal=gesture.target
         if abs(goal-position)<0.1 {cancelGesture();buttons=false;selected=0;reveal();return}
-        seekTo(goal)
+        seekTo(goal,quickSkip:!gesture.manual)
     }
     func move(_ d:Direction,held:Int=0){
-        guard !busy,!closed else{return}
+        guard !closed else{return}
+        if busy {
+            // A player seek or a new playlist may take longer than the
+            // gap between clicks. Accumulate one target, not a task per tap.
+            guard let destination,!ended,duration>1,held==0,d == .left || d == .right else{return}
+            var next=SeekGesture(position:queuedJump ?? destination)
+            next.step(right:d == .right,duration:duration,forward:options.forward,backward:options.back,held:0)
+            queuedJump=abs(next.target-destination)<0.1 ? nil:next.target
+            return
+        }
         resetCountdown()
         if tuningPanel != nil {tuningPanel?.move(d,held:held);return}
         if showingInfo {return}
@@ -155,6 +176,7 @@ import Foundation
         }
     }
     func back(){
+        if busy,queuedJump != nil {queuedJump=nil;return}
         if tuningPanel != nil {tuningPanel=nil;reveal()}
         else if showingInfo {showingInfo=false;reveal()}
         else if panel != nil {panel=nil;reveal()}

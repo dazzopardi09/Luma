@@ -177,6 +177,10 @@ private final class MockSport:URLProtocol {
         board.refresh(Array(list.reversed()),time:110)
         check(board.station?.number=="8" && board.rows.first?.number=="1","live first, stable refresh")
         _=board.move(.right)
+        check(board.recordSelected && board.linkTitle=="Record & schedule","Right opens recording controls")
+        _=board.move(.left)
+        check(board.area == .stations && board.station?.number=="8","recorder returns to same station")
+        _=board.move(.right);_=board.move(.down)
         check(board.area == .links && board.linkTitle=="Stan Sport","handoff")
         _=board.move(.down);check(board.linkTitle=="Refresh guide","no other app")
         _=board.move(.left);_=board.move(.up);_=board.move(.up);_=board.move(.right);_=board.move(.right)
@@ -231,6 +235,7 @@ private final class MockSport:URLProtocol {
             check(SportsSettings.read(child,prefs:prefs)==SportsSettings(),"no child room settings")
             var state=SportsBoard();state.configure(settings)
             if mask>=8 {state.enter()}else{check(state.tabs.isEmpty,"app-only guide hidden")}
+            check(state.recordEnabled==(mask>=8),"record only with tuner")
             for app in enabled {
                 check(state.selectedApp==app && state.linkTitle==app.title,"dynamic link order")
                 _=state.move(.down)

@@ -53,7 +53,7 @@ base="$PWD/Vendor/smb"
     FLAGS="-target $triple -isysroot $sysroot -O3"
     ./configure --prefix=/usr/local --cc=clang --arch=aarch64 --target-os=darwin --enable-cross-compile --sysroot="$sysroot" \
      --extra-cflags="$FLAGS" --extra-ldflags="$FLAGS" --disable-everything --disable-autodetect --disable-programs --disable-doc --disable-debug --disable-network --disable-avfilter --disable-avdevice --disable-swscale --disable-shared --enable-static --enable-pic --enable-zlib --enable-pthreads \
-     --enable-protocol=file --enable-demuxer=matroska,mov --enable-muxer=mov,mp4,hls,spdif --enable-parser=hevc,h264,ac3,aac,truehd,mlp,dca --enable-decoder=h264,hevc,ac3,eac3,aac,truehd,dca,flac,opus,pgssub,dvdsub --enable-encoder=pcm_s24le --enable-bsf=aac_adtstoasc,extract_extradata || { tail -30 ffbuild/config.log; exit 1; }
+     --enable-protocol=file --enable-demuxer=matroska,mov,mpegts --enable-muxer=mov,mp4,hls,spdif --enable-parser=hevc,h264,ac3,aac,truehd,mlp,dca --enable-decoder=h264,hevc,ac3,eac3,aac,truehd,dca,flac,opus,pgssub,dvdsub --enable-encoder=pcm_s24le --enable-bsf=aac_adtstoasc,extract_extradata || { tail -30 ffbuild/config.log; exit 1; }
     make -j6 > make.log
     make DESTDIR="../dist" install > install.log
 )

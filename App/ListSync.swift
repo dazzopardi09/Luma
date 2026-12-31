@@ -71,6 +71,10 @@ struct ListJournal:Codable {
 final class ListConnection:NSObject,URLSessionDelegate,URLSessionTaskDelegate,@unchecked Sendable {
     let certificate:Data,host:String
     static let bundled:Data? = Bundle.main.url(forResource:"LumaList",withExtension:"cer").flatMap{try? Data(contentsOf:$0)}
+    static func certificate(for server:PlexServer)->Data? {
+        guard server.viewer==nil else{return nil}
+        return UserDefaults.standard.data(forKey:"plex."+server.scope+".listCertificate") ?? bundled
+    }
     init(certificate:Data,host:String){self.certificate=certificate;self.host=host}
     func urlSession(_ session:URLSession,didReceive challenge:URLAuthenticationChallenge,
                     completionHandler:@escaping(URLSession.AuthChallengeDisposition,URLCredential?)->Void){
