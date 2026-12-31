@@ -50,7 +50,11 @@ on this Mac and stop at each step where I need to approve something myself.
 9. For a free Personal Team, offer automatic renewal as described in INSTALL.md.
    Ask before enabling the per-user login job and saving a private signed copy
    in Application Support. Respect my disk preferences. If I agree, help me
-   open Renew Luma.command and choose 1. I will confirm the TV and type YES.
+   open Renew Luma.command. Explain option 1 for renewal alone and option 5
+   for renewal plus TV updates. With option 5 my Mac checks GitHub every minute
+   and builds official app sources when I request an update on the TV. Ask me
+   which I want. I will confirm the TV and type YES. Ask before removing an
+   existing schedule. Show me Settings → Profile & AI → Software updates.
    Check Status. A scheduled check alone does not prove a later expiry.
    Show me how to turn it off. If I decline, explain manual renewal.
    Tell me what passed and what still needs my input.

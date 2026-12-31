@@ -36,7 +36,7 @@ required = {"Connect ChatGPT.command", "Scripts/link_plan.py", ".github/ISSUE_TE
             "App/LibraryActions.swift", "Tests/LibraryActionsCheck.swift",
             ".gitignore", "README.md", "AI-INSTALL.md", "INSTALL.md", "CONTRIBUTING.md",
             "THIRD_PARTY.md", "LICENSE.md", "Info.plist", "build.sh", "fetch.py",
-            "Renew Luma.command", "Scripts/renew_luma.py", "Tests/RenewalCheck.py",
+            "Renew Luma.command", "Scripts/renew_luma.py", "Scripts/update_luma.py", "Updates.json", "Tests/UpdateCheck.py", "App/SoftwareUpdate.swift", "Tests/RenewalCheck.py",
             "docs/Luma-Setup.mp4", "docs/Luma-Setup.jpg", "docs/Luma-Setup.srt", "docs/VIDEO.md",
             "Luma.xcodeproj/project.pbxproj", "Luma.xcodeproj/xcshareddata/xcschemes/Luma.xcscheme",
             "App/Luma.swift", "App/PlexSportStream.swift", "Core/Player.m", "Branding/Assets.car",

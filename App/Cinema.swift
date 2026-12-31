@@ -405,14 +405,14 @@ struct Cinema:View {
             }
         }
         .task(id:model.markerQuery){ [query=model.markerQuery] in await model.loadListingMarkers(query) }
-        .onAppear{if !loaded{loaded=true;model.home(welcome:welcome)
+        .onAppear{if !loaded{loaded=true;model.home(welcome:welcome);model.checkVersion()
             #if LUMA_REVIEW
             Task{await Review.inspect(model)}
             #endif
         }}
         .onChange(of:phase){_,p in
-            if p != .active {model.navigationSound.stop();model.leftApp()}
-            else if loaded && !model.switching {model.resumedApp()}
+            if p != .active {model.navigationSound.stop();model.leaveUpdates();model.versionNotice=nil;model.leftApp()}
+            else if loaded && !model.switching {model.resumedApp();model.checkVersion()}
         }
         .task {
             while !Task.isCancelled {
@@ -423,7 +423,20 @@ struct Cinema:View {
             }
         }
         .onChange(of:model.screen.selected?.id){_,_ in model.prefetch()}
-        .onDisappear {model.pauseWarmup()}
+        .onDisappear {model.pauseWarmup();model.leaveUpdates()}
+        .task(id:model.versionNotice) {
+            guard let version=model.versionNotice else{return}
+            for _ in 0..<40 {
+                if model.pending==nil {break}
+                do {try await Task.sleep(for:.milliseconds(250))}catch{return}
+            }
+            guard !Task.isCancelled,phase == .active,model.posterReady,model.isHome,!model.restricted else{return}
+            if !model.browsedSinceLaunch && !welcome {
+                model.versionNotice=nil
+                model.versionMenu()
+                model.panel?.cursor=1 // Later is safe if a click was already on its way.
+            } else {model.showFeedback("Luma "+String(version)+" available · Settings → Profile & AI → Software updates")}
+        }
         .fullScreenCover(isPresented:$model.settingUpRoom,onDismiss:{model.setup()}){RoomSetup(model:model)}
         .fullScreenCover(item:$model.claudeSetup){setup in ClaudeKeyEntry(owner:setup.id,model:model)}
         .fullScreenCover(isPresented:$model.editingMatch){SearchBox(query:model.repair?.query ?? "",matching:true,submit:model.searchMatch)}

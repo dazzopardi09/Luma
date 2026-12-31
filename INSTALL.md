@@ -62,12 +62,33 @@ Hold the centre button on a Continue Watching poster to find **Remove from Conti
 
 **Delete movie from disk** and **Delete episode from disk** are separate actions. Confirming permanently removes the selected file for everyone on that Plex server. Choose **Cancel** if you only want to tidy Home.
 
+## Software updates
+
+**Already on build 85 or earlier?** Open your existing Luma project in Xcode. Save any local changes, choose **Integrate → Pull**, then **Run** with the same team, bundle identifier and Apple TV. Leave the old app installed. This brings the update button to your TV. If you just installed build 86 or later, skip this step.
+
+**Set up your Mac once**
+
+1. Quit Luma on Apple TV after checking it opens. In Finder, open the Luma folder you used in Xcode. Double-click **Renew Luma.command**.
+2. If you previously enabled renewal alone, choose **4** and confirm to remove that schedule. Open the command again. This leaves the TV app installed.
+3. Choose **5 · Enable renewal and TV updates**. Select the paired Apple TV and the signed **Luma.app** you just ran. Check the TV, team, build and expiry before typing **YES**. Allow background activity if macOS asks. One TV can be set up per Mac login.
+4. Reopen the command and choose **2 · Status** to confirm TV updates are enabled. You can close Terminal and Xcode. Choose **4** to remove the helper and its saved copies later.
+
+**When there’s an update**
+
+Luma checks the public GitHub release file when you open the main library or return to the app with an unrestricted profile. A failed check won’t interrupt viewing. Choose **Later** to dismiss that build. For a manual check, open **Settings → Profile & AI → Software updates → Check now**. You can turn **Check on launch** off there too.
+
+Choose **Update now** and leave that screen open with your Mac awake, logged in, online and on the same network. The helper normally connects within a minute. The first build can take several minutes. **Cancel** or **Back** stops the request before installation begins. Luma closes during installation. Reopen it from the Apple TV Home Screen and check the build in Settings. Normal viewing works without the helper.
+
+**If it pauses**, check the Mac helper’s Status, your Xcode account, signing expiry and TV pairing. Try again with both devices online. If Luma asks for a new Mac setup, use the Xcode steps above, then disable and re-enable the helper. Changes to the build tools, source file list, project or dependencies may require that manual step.
+
+**What you’re trusting** — Both devices contact the public Luma repository on GitHub. The TV sends no viewing history or account credentials. The optional Mac helper checks the release file every minute while logged in, even if you switch off launch checks on the TV. Only an active request in the paired app can start a build. The Mac compares the release and file hashes, downloads changed app sources into its own copy, and uses its saved tools to build and sign them. This installs code from the official project. Changes you make to your own checkout won’t be carried over. Use manual updates if you maintain a fork. Signing renewal still depends on Apple.
+
 ## Automatic renewal
 
 Apple issues free Personal Team profiles for seven days. For this GitHub build you can let your Mac handle renewals. **Set this up once after your first successful Xcode Run.** This is optional and works for one Apple TV per Mac login.
 
 1. Close Luma on the TV. Keep the TV reachable. On your Mac, open the cloned Luma folder in Finder and double-click **Renew Luma.command**. A Terminal window opens. Only run a copy you trust.
-2. Type **1** and press Return. Pick your TV by number. If asked, select the signed build you just ran. For custom build folders, drag the signed **Luma.app** from Finder into Terminal when prompted. An unsigned preflight build cannot be used.
+2. For renewal alone, type **1** and press Return. Pick your TV by number. If asked, select the signed build you just ran. For custom build folders, drag the signed **Luma.app** from Finder into Terminal when prompted. An unsigned preflight build cannot be used.
 3. Check the TV, team, build and expiry. Type **YES** to save that selection and enable hourly checks. If macOS asks about background items, allow the job only if you want it. You can close Terminal and Xcode after setup.
 4. To see the last check, expiry and last confirmed renewal, reopen **Renew Luma.command** and choose **2 · Status**. **3 · Check now** runs the same checks and can renew if due. **4 · Disable** removes the schedule, saved app copy and helper. It leaves Luma on the TV.
 
@@ -80,7 +101,7 @@ Apple can return the same expiry or ask you to sign in again. The helper waits f
 
 A per-user schedule in `~/Library/LaunchAgents` runs a copy of the Python helper in `~/Library/Application Support/Luma Renewal`. That private folder also contains the signed build, profile, selected TV information and status. It uses the signing key in your login Keychain. Never share this folder. There is no admin install, password field or cloud renewal service.
 
-The helper asks Xcode for an updated profile using a temporary project with your existing app ID. It signs a copy of the saved app. It checks the installed version, location and running processes again before an in-place install, then checks the receipt and installed location. It issues no launch, wake, playback or uninstall commands. Checking and installing are separate operations, so avoid opening Luma during a manual check. It never builds new code from the checkout in the background.
+For renewal, the helper asks Xcode for an updated profile using a temporary project with your existing app ID. It signs a copy of the saved app. It checks the installed version, location and running processes again before an in-place install, then checks the receipt and installed location. It issues no launch, wake, playback or uninstall commands. Checking and installing are separate operations, so avoid opening Luma during a manual check. Renewal alone never downloads a new version of Luma.
 
 </details>
 
@@ -88,7 +109,7 @@ The helper asks Xcode for an updated profile using a temporary project with your
 
 For manual renewal or recovery, open the same project, select the same Team and TV and press **Run**. Keep the app and bundle identifier in place to preserve local settings. There is no need to clone again.
 
-For new releases, review the changes, use **Integrate → Pull** and press **Run**. Preserve conflicting local edits before updating. After any manual reinstall or helper change, repeat **1 · Enable or update** to approve the new copy. The old schedule will pause if the installed version or location changes.
+For new releases, review the changes, use **Integrate → Pull** and press **Run**. Preserve conflicting local edits before updating. After a manual reinstall, approve the new copy again with **1** for renewal alone or **5** for TV updates and renewal. Disable the previous schedule first if changing modes. The old schedule will pause if the installed version or location changes.
 
 ## If you get stuck
 

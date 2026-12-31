@@ -1,7 +1,7 @@
 """Opt-in, single-user renewal for an existing Xcode install of Luma on tvOS.
 
 Run interactively after Xcode Run. The login job runs its own pinned copy.
-Only refresh() can replace an app. Never fetch code, launch an app or unpair a TV.
+Renewal alone never downloads application code. TV updates are a separate opt-in.
 """
 import datetime as dt
 import fcntl
@@ -279,7 +279,7 @@ def refresh(cfg, now):
         return 'Profile valid. Renewal starts in the last three days.'
     require(installed(cfg) == cfg['location'], STALE)
     idle(cfg)
-    frozen = ROOT / cfg['snapshot'] / 'Luma.app'
+    frozen = current_app(cfg)
     pinned = examine(frozen, cfg['udid'])
     require(all(pinned[k] == cfg[k] for k in pinned if k != 'expires'), STALE)
     minimum = max(cfg['expires'], now + DAY)
@@ -313,9 +313,9 @@ def refresh(cfg, now):
         return confirm(cfg)
 
 
-def schedule():
+def schedule(updates=False):
     return dict(Label=LABEL, ProgramArguments=['/usr/bin/python3', '-IB', str(WORKER), '--scheduled'],
-                StartInterval=3600, RunAtLoad=True, LimitLoadToSessionType='Aqua',
+                StartInterval=60 if updates else 3600, RunAtLoad=True, LimitLoadToSessionType='Aqua',
                 ProcessType='Background', StandardOutPath='/dev/null', StandardErrorPath='/dev/null')
 
 
@@ -327,16 +327,16 @@ def loaded():
 def ours():
     if not AGENT.exists() and not AGENT.is_symlink():
         return False
-    require(not AGENT.is_symlink() and plistlib.loads(AGENT.read_bytes()) == schedule(),
+    require(not AGENT.is_symlink() and plistlib.loads(AGENT.read_bytes()) in (schedule(), schedule(True)),
             'A different schedule already uses that name. Left it alone.')
     return True
 
 
-def start():
+def start(updates=False):
     AGENT.parent.mkdir(parents=True, exist_ok=True)
     if not ours():
         require(not loaded(), 'A different job already uses this name.')
-        write(AGENT, plistlib.dumps(schedule()))
+        write(AGENT, plistlib.dumps(schedule(updates)))
     if not loaded():
         run('/bin/launchctl', 'bootstrap', DOMAIN, AGENT,
             error='Could not load the schedule. Check Login Items in System Settings and enable again.')
@@ -401,7 +401,44 @@ def local_time(t):
     return time.strftime('%d %b %Y %H:%M %Z', time.localtime(t))
 
 
-def enable():
+def comparable_project(data):
+    # Xcode reorders fields, changes quoting and adds local signing settings.
+    # Compare the actual project structure without those machine-specific values.
+    parsed = subprocess.run(['/usr/bin/plutil','-convert','json','-o','-','--','-'],
+                            input=data, capture_output=True, timeout=10, check=True)
+    project = json.loads(parsed.stdout)
+    for obj in project['objects'].values():
+        attrs = obj.get('attributes', {})
+        for target in attrs.get('TargetAttributes', {}).values():
+            target.pop('DevelopmentTeam', None)
+        settings = obj.get('buildSettings', {})
+        for k in ('DEVELOPMENT_TEAM','LUMA_TRAKT_CLIENT_ID'):
+            settings.pop(k, None)
+        value = settings.get('PRODUCT_BUNDLE_IDENTIFIER','')
+        if value.startswith('app.lumaplayer.tv.t'):
+            settings.pop('PRODUCT_BUNDLE_IDENTIFIER')
+    return project
+
+
+def prepare_updates(updater, root, kit, build, original=None):
+    message = 'Use a clean matching Luma release from GitHub and run it in Xcode first.'
+    release = updater.parse(updater.local(root,'Updates.json'))
+    require(str(release['build']) == build, message)
+    pinned = updater.prepare(root,kit)
+    if pinned != release['recipe']:
+        # Only the original checked-in project may replace Xcode's rewritten
+        # copy, and only inside the helper kit. Never edit the user's project.
+        if original is None:
+            original = run('/usr/bin/git','-C',root,'show','HEAD:'+updater.PROJECT,error=message)
+        require(comparable_project(original) == comparable_project(updater.local(kit,updater.PROJECT)),message)
+        updater.save(kit/updater.PROJECT,original)
+        pinned = updater.recipe(kit)
+    require(pinned == release['recipe'] and
+            sorted(release['files']) == updater.sources(kit),message)
+    return pinned
+
+
+def enable(updates=False):
     print('Run the app from Xcode first. Keep the TV reachable. No installation during setup.')
     name, udid = choose(televisions(), 'Choose your Apple TV', lambda x: x[0] + '  …' + x[1][-4:])
     app, cfg = choose_app(udid)
@@ -412,6 +449,14 @@ def enable():
     print('This Mac will save a private copy, check hourly while logged in and use Xcode')
     print('to renew that build in place when Luma is closed. One TV per Mac login.')
     print('Enabling again replaces your previous selection. No app is removed from the TV.')
+    if updates:
+        print('Also let this TV request app updates from dazzopardi09/Luma on GitHub.')
+        print('Checks run every minute. A build and install require Update now on the TV.')
+        print('Use the official project. Local changes to app sources will not be included.')
+        require(int(cfg['build']) >= 86, 'Use Xcode Run with build 86 or later first.')
+    if ours():
+        require(plistlib.loads(AGENT.read_bytes()) == schedule(updates),
+                'Choose 4 to disable the old schedule first. Then enable your preferred mode.')
     require(input('Type YES to enable > ').strip() == 'YES', 'Cancelled.')
     prior = json.loads(STATE.read_bytes()) if STATE.exists() else {}
     prior_worker = WORKER.read_bytes() if WORKER.is_file() else None
@@ -430,7 +475,14 @@ def enable():
         write(WORKER, worker)
         cfg.update(worker=digest(WORKER), enabled=int(time.time()), status='Set up. Waiting for the first scheduled check.')
         save(cfg)
-        start()
+        if updates:
+            script = Path(__file__).resolve().with_name('update_luma.py')
+            write(snapshot/'update_luma.py', script.read_bytes())
+            cfg['updater'] = digest(snapshot/'update_luma.py')
+            updater = update_module(cfg)
+            cfg['recipe'] = prepare_updates(updater, script.parent.parent, snapshot/'kit', cfg['build'])
+            save(cfg)
+        start(updates)
     except (Exception, KeyboardInterrupt):
         if prior:
             save(prior)
@@ -460,8 +512,102 @@ def status():
         if key in cfg:
             print(label + ':', local_time(cfg[key]))
     print(cfg['status'])
+    if cfg.get('updater'):
+        print('TV updates enabled.',cfg.get('updateStatus','Waiting for the first check.'))
+    else:
+        print('Renewal only. For TV updates choose 4, then 5.')
     if time.time() - cfg.get('checked', cfg.get('enabled', 0)) > 2 * 3600:
         print('No recent check. If this Mac has been awake, use Enable again.')
+
+
+
+def current_app(cfg):
+    root = ROOT / cfg['snapshot']
+    if 'active' in cfg:
+        require(re.fullmatch('app-[0-9a-f]{32}',cfg['active']), STALE)
+        root = root / cfg['active']
+    return root / 'Luma.app'
+
+
+def update_module(cfg):
+    import runpy
+    p = ROOT / cfg['snapshot'] / 'update_luma.py'
+    require(not p.is_symlink() and digest(p) == cfg['updater'], 'Update worker changed. Enable again.')
+    from types import SimpleNamespace
+    return SimpleNamespace(**runpy.run_path(str(p)))
+
+
+def finish_update(cfg):
+    pending = cfg['pendingUpdate']
+    row = pending['new']
+    before = current_app(cfg)
+    if not pending.get('expected'):
+        require(installed(cfg) == cfg['location'], STALE)
+        del cfg['pendingUpdate']
+        save(cfg)
+        shutil.rmtree(current_app(dict(cfg,active=row['active'])).parent)
+        return 'Install not confirmed. Try again on the TV.'
+    require(installed(row) == pending['expected'] != cfg['location'], STALE)
+    candidate = current_app(dict(cfg,active=row['active']))
+    require(all(row[k] == v for k,v in examine(candidate,cfg['udid']).items()), STALE)
+    cfg.update(row,location=pending['expected'])
+    del cfg['pendingUpdate']
+    cfg.pop('attempt',None)
+    save(cfg)
+    # Remove the superseded renewal copy only after saving the new receipt.
+    shutil.rmtree(before if before.parent == ROOT/cfg['snapshot'] else before.parent)
+    return 'New build verified on the Apple TV.'
+
+
+def check_update(cfg):
+    if 'pendingUpdate' in cfg:
+        return finish_update(cfg)
+    if 'pending' in cfg:
+        return 'Waiting for renewal confirmation.'
+    updater = update_module(cfg)
+    snapshot = ROOT / cfg['snapshot']
+    app = current_app(cfg)
+    bridge = updater.Bridge(ROOT,cfg['udid'],cfg['bundle'],devices)
+    def guard():
+        require(installed(cfg) == cfg['location'] and digest(app/'Luma') == cfg['binary'], STALE)
+    def sign(raw, number):
+        require(all(cfg[k] == v for k,v in examine(app,cfg['udid']).items() if k!='expires'),STALE)
+        source = app / 'embedded.mobileprovision'
+        cached = app.parent / 'new.mobileprovision'
+        if cached.is_file() and expiry(profile(cached)) > expiry(profile(source)):
+            source = cached
+        parsed = profile(source)
+        check_profile(parsed,cfg)
+        require(expiry(parsed) >= cfg['expires'] and expiry(parsed) > time.time()+120,
+                'Renew Luma before updating.')
+        target = snapshot / ('app-'+uuid.uuid4().hex) / 'Luma.app'
+        target.parent.mkdir()
+        updater.signed_copy(raw,target,app,number,source,identity(parsed),rights(app),verify)
+        new = examine(target,cfg['udid'])
+        require(new['bundle'] == cfg['bundle'] and new['build'] == number and rights(target)==rights(app),STALE)
+        new['active'] = target.parent.name
+        return target,new
+    def install(pair):
+        target,new = pair
+        cfg['pendingUpdate'] = dict(new=new)
+        save(cfg)
+        result = devices('device','install','app','--device',cfg['udid'],target,timeout=90)
+        rows = result['installedApplications']
+        require(len(rows)==1,STALE)
+        row = rows[0]
+        names = [row[k] for k in ('bundleID','bundleIdentifier') if k in row]
+        require(names and all(v==cfg['bundle'] for v in names),STALE)
+        cfg['pendingUpdate']['expected'] = (location(row['installationURL']) if
+                                             'installationURL' in row else installed(new))
+        save(cfg)
+        finish_update(cfg)
+    try:
+        return updater.process(bridge,cfg['build'],snapshot/'kit',cfg['recipe'],guard,sign,install)
+    finally:
+        if 'pendingUpdate' not in cfg:
+            for item in snapshot.glob('app-*'):
+                if re.fullmatch('app-[0-9a-f]{32}',item.name) and item.name != cfg.get('active') and not item.is_symlink():
+                    shutil.rmtree(item)
 
 
 def check():
@@ -472,6 +618,16 @@ def check():
             'Helper changed. Use Enable again to approve the update.')
     require(re.fullmatch('saved-[a-f0-9]{32}', cfg['snapshot']), STALE)
     now = int(time.time())
+    if cfg.get('updater'):
+        try:
+            cfg['updateStatus'] = check_update(cfg)
+        except Exception as exc:
+            cfg['updateStatus'] = ('Update check paused. Check GitHub, pairing and Xcode.' if
+                                   not isinstance(exc,Hold) else str(exc))
+        save(cfg)
+        if cfg.get('pendingUpdate') or (sys.argv[1:] == ['--scheduled'] and
+                                       0 <= now - cfg.get('checked',0) < 3600):
+            return
     try:
         result = refresh(cfg, now)
     except Hold as exc:
@@ -501,7 +657,7 @@ def main():
     if sys.argv[1:]:
         action = 'check'
     else:
-        print('Luma renewal\n1  Enable or update\n2  Status\n3  Check now (may renew if due)\n4  Disable')
+        print('Luma renewal\n1  Enable or update\n2  Status\n3  Check now (may renew if due)\n4  Disable\n5  Enable renewal and TV updates')
         action = input('Choose a number, or Return to cancel > ').strip()
     with (ROOT / 'check.lock').open('a') as lock:
         try:
@@ -509,8 +665,8 @@ def main():
             fcntl.flock(lock, fcntl.LOCK_EX if action == 'check' else fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             raise Hold('A check or setup is already running. Try again shortly.')
-        if action == '1':
-            enable()
+        if action in ('1','5'):
+            enable(action == '5')
         elif action == '2':
             status()
         elif action in ('3', 'check'):

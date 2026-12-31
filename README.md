@@ -2,7 +2,7 @@
 
 Search your Plex library and Australian streaming listings with one remote. Play your own films and shows in Luma, or open a title in the provider’s app where supported.
 
-**Public beta · Build 85 · tvOS 18+**
+**Public beta · Build 86 · tvOS 18+**
 
 [See it in action](#watch-luma-in-action) · [Set up with AI](#set-up-luma-with-ai) · [Check your setup](#what-you-need) · [Install Luma](INSTALL.md) · [Set up Shield and Plex](INSTALL.md#shield-and-receiver) · [Get the PDF](docs/guide/Luma-Installation-Guide.pdf)
 
@@ -10,7 +10,13 @@ Search your Plex library and Australian streaming listings with one remote. Play
 
 *Illustration with fictional titles and AI-generated artwork.*
 
-## What’s new in build 85
+## What’s new in build 86
+
+Luma checks GitHub when you open it. See what changed and choose **Update now** or **Later** with your remote. You can check again in **Settings → Profile & AI → Software updates**.
+
+[Set up updates on your Mac](INSTALL.md#software-updates) once to use the button. The paired Mac builds and signs the update while Luma stays open. You can switch off automatic checks on the TV.
+
+## Sports recordings
 
 - **[Sports → Recordings](INSTALL.md#record-a-sports-broadcast)** brings recorded matches and episodes together, newest first. You can still browse them after disconnecting the tuner.
 - **Separate Plex folders.** Luma prefers **Recordings** for films and **Recordings TV** for episodes. You can change the destination before confirming. Luma remembers each choice separately.
@@ -22,7 +28,7 @@ Search your Plex library and Australian streaming listings with one remote. Play
 - **[Ask Luma](INSTALL.md#ask-luma)** for something to watch. Type or dictate a request and give feedback on suggestions. Local picks work without an AI account. ChatGPT and Claude are optional.
 - **[Set up a second player](INSTALL.md#shield-and-receiver)** with the step-by-step guide to Shield power settings, Plex profiles, HDMI passthrough, receiver inputs and optional wake pairing.
 
-To update, pull the latest code and run Luma from Xcode again with the same Apple team and bundle identifier. Keep the existing app installed to preserve your settings. See [installation and updates](INSTALL.md) for current menu names. The illustrated PDF shows an earlier build.
+Coming from build 85 or earlier? Pull the latest code and run Luma from Xcode once more with the same Apple team and bundle identifier. Keep the existing app installed to preserve your settings. See [installation and updates](INSTALL.md) for current menu names. The illustrated PDF shows an earlier build.
 
 ## Watch Luma in action
 
@@ -71,7 +77,8 @@ Plex server or enable background tasks without asking.
 
 Check that Luma actually opens on the TV. Help me link my Plex library,
 pick the services I use and try pause and resume on a title I choose.
-Explain the seven-day limit for free signing and offer optional renewal.
+Explain the seven-day limit for free signing. Offer renewal alone or renewal
+with TV updates. Ask before installing a helper or enabling a login job.
 Finish by telling me what worked and what still needs my input.
 ```
 

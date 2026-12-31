@@ -244,6 +244,77 @@ class Renewal(unittest.TestCase):
         self.assertFalse(self.loaded)
         self.assertEqual(self.installs, 0)
 
+    def test_approve_updates_and_check_worker(self):
+        self.expiry = int(job.time.time()) + 7 * job.DAY
+        self.version = str(json.loads((root/'Updates.json').read_bytes())['build'])
+        p = self.path/'Info.plist'
+        p.write_bytes(plistlib.dumps(dict(plistlib.loads(p.read_bytes()),CFBundleVersion=self.version)))
+        self.replace('televisions', lambda: [('Test TV', 'tv')])
+        self.replace('choose_app', lambda udid: (self.path, job.examine(self.path, udid)))
+        with patch('builtins.input', side_effect=['1','YES']), patch('builtins.print'):
+            job.enable(True)
+        cfg = json.loads(job.STATE.read_bytes())
+        self.assertEqual(plistlib.loads(job.AGENT.read_bytes())['StartInterval'],60)
+        snapshot = job.ROOT/cfg['snapshot']
+        updater = job.update_module(cfg)
+        self.assertEqual(updater.recipe(snapshot/'kit'), cfg['recipe'])
+        self.assertEqual(cfg['recipe'],json.loads((root/'Updates.json').read_bytes())['recipe'])
+        (snapshot/'update_luma.py').write_text('changed')
+        with self.assertRaises(job.Hold):
+            job.check_update(cfg)
+        with patch('builtins.print'):
+            job.disable()
+        self.assertFalse(snapshot.exists())
+        self.assertEqual(self.installs,0)
+
+    def test_xcode_team_rewrite(self):
+        import runpy
+        from types import SimpleNamespace
+        updater = SimpleNamespace(**runpy.run_path(str(root/'Scripts/update_luma.py')))
+        project = updater.PROJECT
+        original = updater.local(root,project)
+        version = json.loads((root/'Updates.json').read_bytes())['build']
+        edited = self.folder/'Xcode'
+        updater.prepare(root,edited)
+        (edited/'Updates.json').write_bytes((root/'Updates.json').read_bytes())
+        changed = original.replace(b'ProvisioningStyle = "Automatic";',
+            b'DevelopmentTeam = TEST000000; ProvisioningStyle = Automatic;')
+        changed = changed.replace(b'LUMA_TRAKT_CLIENT_ID = "";',
+            b'DEVELOPMENT_TEAM = TEST000000; LUMA_TRAKT_CLIENT_ID = sample;')
+        changed = changed.replace(b'app.lumaplayer.tv.t$(DEVELOPMENT_TEAM)',b'app.lumaplayer.tv.tTEST000000.demo')
+        changed = updater.VERSION.sub(b'CURRENT_PROJECT_VERSION = '+str(version).encode()+b';',changed)
+        (edited/project).write_bytes(changed)
+        kit = self.folder/'kit'
+        self.assertEqual(job.prepare_updates(updater,edited,kit,str(version),original),updater.recipe(root))
+        self.assertEqual((kit/project).read_bytes(),original)
+        self.assertEqual((edited/project).read_bytes(),changed)
+        (edited/project).write_bytes(changed.replace(b'Scripts/deps.sh',b'Scripts/other.sh'))
+        with self.assertRaises(job.Hold):
+            job.prepare_updates(updater,edited,self.folder/'unsafe',str(version),original)
+
+    def test_confirm_and_renew_updated_build(self):
+        before = job.current_app(self.cfg)
+        folder = before.parent/('app-'+'f'*32)
+        target = folder/'Luma.app'
+        job.shutil.copytree(before,target)
+        meta = target/'Info.plist'
+        meta.write_bytes(plistlib.dumps(dict(plistlib.loads(meta.read_bytes()),CFBundleVersion='86')))
+        candidate = dict(job.examine(target,'tv'), active=folder.name)
+        self.cfg['pendingUpdate'] = dict(new=candidate,expected=job.location(self.address))
+        with self.assertRaises(job.Hold):
+            job.finish_update(self.cfg)
+        self.assertTrue(before.exists())
+        self.version,self.url='86',self.address
+        job.finish_update(self.cfg)
+        self.assertEqual(job.current_app(self.cfg),target)
+        self.assertFalse(before.exists())
+        self.assertNotIn('pendingUpdate',self.cfg)
+        self.assertEqual(self.cfg['build'],'86')
+        self.address='file:///device/renewed/Luma.app'
+        self.receipt['installationURL']=self.address
+        self.assertIn('Renewed',job.refresh(self.cfg,self.now))
+        self.assertEqual(self.cfg['location'],job.location(self.address))
+
     def test_cancel(self):
         self.replace('televisions', lambda: [('Test TV', 'tv')])
         with patch('builtins.input', return_value=''), patch('builtins.print'):

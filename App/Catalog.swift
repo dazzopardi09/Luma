@@ -119,7 +119,15 @@ import SwiftUI
     private var saved=[String:Browse]()
     private var hidden=Set<String>()
     private var work:Task<Void,Never>?
-    private var trail=[SheetMenu]()
+    var trail=[SheetMenu]()
+    var availableVersion:LumaRelease?
+    var versionTask:Task<Void,Never>?
+    var macUpdate:MacUpdate?
+    var updateTask:Task<Void,Never>?
+    var committingUpdate=false
+    var restoreIdleTimer=false
+    @Published var versionNotice:Int?
+    var browsedSinceLaunch=false
     private var seasonFetch:Task<Void,Never>?
     private var seasonGeneration=0
     private var enterEpisodes=false
@@ -507,6 +515,13 @@ import SwiftUI
             self.managePeople = !self.restricted
             self.switching=true
         })
+        if !restricted {
+            let label = availableVersion.flatMap { $0.build > installedVersion ? "Luma " + String($0.build) : nil }
+            profile.append(Choice("Software updates","arrow.down.circle",value:label ?? ""){
+                self.versionNotice=nil
+                self.checkVersion(manual:true)
+            })
+        }
         menu.addGroup(restricted ? "Profile":"Profile & AI","person.crop.circle",profile)
         menu.addGroup("Home & sidebar","house",[
             Choice("Edit sidebar","sidebar.left"){self.editSidebar(fromSettings:true)},
@@ -1073,6 +1088,8 @@ import SwiftUI
         navigationSound.moved(from:before,to:libraryFocus,enabled:navigationSounds)
     }
     func move(_ dir:Direction){
+        browsedSinceLaunch=true
+        if committingUpdate {return}
         guard claudeSetup==nil else{return}
         guard sportPlayer==nil,sportsCode==nil,!editingMatch else{return}
         guard pending==nil,error==nil,play==nil,trailerPlayer==nil,!keyboard else{return}
@@ -1172,6 +1189,8 @@ import SwiftUI
         }
     }
     func select(quick:Bool=false){
+        browsedSinceLaunch=true
+        if committingUpdate {return}
         guard claudeSetup==nil else{return}
         guard sportPlayer==nil else{return}
         if sportsCode != nil {sportsCode=nil;return}
@@ -1213,6 +1232,10 @@ import SwiftUI
             if settingUpRoom {return} // onDismiss rebuilds setup above the existing parent
             if panel?.replacesTrail==true {trail=[];return}
             if let child=panel {
+                if child.title=="Software updates",let parent=trail.lastIndex(where:{$0.title==child.title}) {
+                    trail.removeSubrange(parent...)
+                    return
+                }
                 // Applying a role returns to the refreshed settings, never a stale copy.
                 if (child.title=="AI providers" || child.title=="Playback controls"),
                    let parent=trail.lastIndex(where:{$0.title==child.title}) {
@@ -1292,6 +1315,8 @@ import SwiftUI
         if let title=screen.selected {show(title,quick:quick)}
     }
     func back(){
+        browsedSinceLaunch=true
+        if committingUpdate {return}
         guard claudeSetup==nil else{return}
         if sportPlayer != nil {sportPlayer=nil;return}
         if sportsCode != nil {sportsCode=nil;return}
@@ -1318,6 +1343,12 @@ import SwiftUI
         }
         if let w=watch {
             if w.fallback != nil {watch?.fallback=nil;watch?.openManually=nil}else{watch=nil}
+            return
+        }
+        if macUpdate != nil {
+            stopUpdate()
+            if trail.last?.title=="Software updates" {trail.removeLast()}
+            versionMenu()
             return
         }
         if panel != nil {
