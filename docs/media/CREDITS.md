@@ -4,7 +4,7 @@ These credits cover the Luma explainer, its poster and the illustrated installat
 
 ## Short clips
 
-The five videos in [clips](clips/) are real screen recordings of Luma build 73 on Apple TV. The narrator is "Hannah", the same AI voice from ElevenLabs. They have no music.
+The [short videos](clips/) use real screen recordings. Clips 01–05 show Luma build 73 on Apple TV. The [Shield preparation video](clips/Luma-Shield-preparation.mp4) shows NVIDIA Shield and Plex settings. Clips 06–08 show Luma build 84 on Apple TV. Private fields are masked. All nine videos use “Hannah”, an AI voice from ElevenLabs, with no music.
 
 Film, show and sport titles, artwork and service names in the clips belong to their owners. They appear only because they were on screen in the app. Listings and prices were correct when recorded and can change.
 

@@ -138,6 +138,8 @@ Start with the Shield awake. Once that works, you can [pair it for automatic wak
 
 ### 2. Prepare the Shield and Plex
 
+[Watch the Shield and Plex settings walkthrough (53 s)](docs/media/clips/Luma-Shield-preparation.mp4) · [English captions](docs/media/clips/Luma-Shield-preparation.srt)
+
 **On the Shield**
 
 1. Switch to the Shield input. Open **Settings → Device Preferences → Display & Sound → Power control**. There can be two **Sleep SHIELD** switches. If the Shield sleeps when you change inputs, turn off the one marked **When TV input changes from SHIELD**. Leave **When TV powers off** as you prefer. [NVIDIA’s power setting](https://nvidia.custhelp.com/app/answers/detail/a_id/4891/kw/display%20manager)
@@ -154,6 +156,8 @@ Start with the Shield awake. Once that works, you can [pair it for automatic wak
 
 ### 3. Set up Luma on Apple TV
 
+[Connect the Shield and receiver (19 s)](docs/media/clips/Luma-06-Shield-setup.mp4) · [Choose Ask or Automatic (19 s)](docs/media/clips/Luma-07-Automatic-handoff.mp4)
+
 1. Use the Plex server owner’s account in Luma. Open **Settings**. Under **Profile & AI**, choose **Set up Luma → Shield & receiver**.
 2. Enter the **Denon IP address** and **Shield IP address**. Press Select on **Apple TV input** and **Shield input** to cycle through the original receiver labels. Match each to its HDMI cable.
 3. Choose **Check devices**. This reads status without playing anything or switching inputs. When **Playback** appears, select **Plex profile** until it matches the one open on the Shield.
@@ -167,6 +171,8 @@ Start with the Shield awake. Once that works, you can [pair it for automatic wak
 3. To change the default later, open **Settings → Playback → Second player**. For one title use **Playback Options → Play on**, then **Apply**.
 
 ### Optional wake and launch
+
+[Watch the pairing steps (18 s)](docs/media/clips/Luma-08-Wake-the-Shield.mp4). The video shows a Shield that’s already paired. For a new pairing, follow the steps below.
 
 This lets Luma wake the Shield and open Plex. It does not require Android debugging. Have your Mac and the Shield remote handy. Xcode must still be able to reach the Apple TV.
 

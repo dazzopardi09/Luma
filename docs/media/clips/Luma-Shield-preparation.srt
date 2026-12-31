@@ -1,0 +1,61 @@
+1
+00:00:00,300 --> 00:00:02,180
+Here’s how to set up your Shield
+
+2
+00:00:02,180 --> 00:00:05,200
+so Luma can connect to it
+from your Apple TV.
+
+3
+00:00:05,650 --> 00:00:10,600
+On your Shield, open Display and Sound,
+then Power control.
+
+4
+00:00:10,950 --> 00:00:12,850
+There are two sleep settings.
+
+5
+00:00:12,850 --> 00:00:15,550
+Turn off the one for when
+you change inputs.
+
+6
+00:00:17,190 --> 00:00:19,550
+Go back to Advanced sound settings.
+
+7
+00:00:20,920 --> 00:00:23,750
+Open Select formats and leave it on Auto.
+
+8
+00:00:25,620 --> 00:00:27,420
+Now open Plex settings.
+
+9
+00:00:27,420 --> 00:00:30,550
+Under Video and Audio,
+allow Direct Play.
+
+10
+00:00:31,480 --> 00:00:36,450
+Scroll past the music settings
+to Passthrough, and choose HDMI.
+
+11
+00:00:38,670 --> 00:00:43,400
+In Advanced, turn on Allow Remote Control
+so Luma can start playback.
+
+12
+00:00:45,150 --> 00:00:47,680
+Use the same Plex profile as Luma.
+
+13
+00:00:48,180 --> 00:00:50,350
+Automatic sign-in is optional.
+
+14
+00:00:50,350 --> 00:00:52,200
+It skips the profile PIN.

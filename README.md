@@ -26,7 +26,7 @@ To update, pull the latest code and run Luma from Xcode again with the same Appl
 
 ## Watch Luma in action
 
-Five short screen recordings of Luma on Apple TV (build 73), with an AI voice from ElevenLabs:
+These five clips show Luma on Apple TV (build 73).
 
 - [Find which app a film is on (12 s)](docs/media/clips/Luma-01-One-search.mp4)
 - [See if a show is free to watch (17 s)](docs/media/clips/Luma-02-Where-to-watch.mp4)
@@ -34,7 +34,16 @@ Five short screen recordings of Luma on Apple TV (build 73), with an AI voice fr
 - [Check what sport is on now (11 s)](docs/media/clips/Luma-04-Sport.mp4)
 - [Choose Apple TV or Shield for playback (13 s)](docs/media/clips/Luma-05-Playback.mp4)
 
-For the full tour:
+### NVIDIA Shield setup
+
+Pick a title on Apple TV and let Plex on the Shield play both picture and sound. This optional setup needs a [compatible Denon receiver](INSTALL.md#shield-and-receiver).
+
+1. [Prepare the Shield and Plex (53 s)](docs/media/clips/Luma-Shield-preparation.mp4) · [English captions](docs/media/clips/Luma-Shield-preparation.srt)
+2. [Connect the Shield and receiver in Luma (19 s)](docs/media/clips/Luma-06-Shield-setup.mp4)
+3. [Choose Ask or Automatic for compatible titles (19 s)](docs/media/clips/Luma-07-Automatic-handoff.mp4)
+4. [Optional · Pair the Shield so Luma can wake it (18 s)](docs/media/clips/Luma-08-Wake-the-Shield.mp4)
+
+### Full tour
 
 [Watch the explainer (2 min 11 s)](docs/media/Luma-Explainer.mp4) · [English captions](docs/media/Luma-Explainer.srt) · [Credits](docs/media/CREDITS.md)
 

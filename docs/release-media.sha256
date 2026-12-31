@@ -35,7 +35,7 @@ c61136f409ccb7b61a0ff31e29b7604fa9b60928f32345e49561afa5dc8fc572  docs/guide/ima
 cf2fd2f335e119142e230a0e06734faa80980562b9758d6dcf4ff3df382740bf  docs/guide/images/33-shield-wake.jpg
 e2c7a6a0bab8d7eb5cb27f8e6ecd2302294aadcfb4b01fdc373bc117e4337c6c  docs/guide/images/34-ask-each-time.jpg
 d9a7bc31869bf23a7be6f43a1de0bee133ea5aaada1215b737a53297a8ac40d3  docs/guide/images/35-play-on.jpg
-6d5c7872700780a639bed25f1f1eca852e8e066e715798e677c969b19130c76e  docs/media/CREDITS.md
+2d0f87ce715e50a2509f0123315ae225086b2830a88874c0725dacaf428e0837  docs/media/CREDITS.md
 4b9c4d9129dbf3491e1d413cbc6dab1d8003bf562e2fe9fabb2bfe5a1d73b853  docs/media/Luma-Explainer-Poster.jpg
 5c2aad5ece08b55550ad3700163ed1ced0f74b1b8049a16f3109256efd7169f8  docs/media/Luma-Explainer.mp4
 dd520f02e6eb6601ffbac5a64b99e10698d0963524b3f3f62b745430f3598048  docs/media/Luma-Explainer.srt
@@ -44,3 +44,8 @@ ef9da93fdcce5a30ec3b355bb9dbe8926b34ed5f841ca2085fc5aa4f5ee302b1  docs/media/cli
 45f0452291f005b3dc90c1c85ef06167c14494b1ab1958ff815d53f289533065  docs/media/clips/Luma-03-Episodes.mp4
 ebb08bc313dacecdcc339f9982e169d55d5147b5a465abb8de41242ac0a7dd1e  docs/media/clips/Luma-04-Sport.mp4
 4177563195432737b0ae707a02c963953b753b676e646da270eb6803c403e3f1  docs/media/clips/Luma-05-Playback.mp4
+d0e4b2afe06993306dc0521e9de8ed1a08acec8a6a516fe907eb66667881bea4  docs/media/clips/Luma-06-Shield-setup.mp4
+51e45de71b1628419ce33b111057c30202347d2ddd5ed525d78a4a90606ae8fa  docs/media/clips/Luma-07-Automatic-handoff.mp4
+3ff34b586c837deba9fb6cfa2caf8af0b09ea60014bd09e718d8bd5f087bc246  docs/media/clips/Luma-08-Wake-the-Shield.mp4
+fb66050ea41749f9ec3bc2d1575361555627a23f1a44528c4fe235ee91d9c16f  docs/media/clips/Luma-Shield-preparation.mp4
+bf247fe6489aa3b91fd8f23b0ba4849591a3c084297c91732915b13dbe446a01  docs/media/clips/Luma-Shield-preparation.srt
