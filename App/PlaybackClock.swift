@@ -5,6 +5,18 @@ import AVFoundation
 // Accept a little clock jitter, but never save a jump to the live HLS edge.
 struct ResumeCheck {
     let anchor:Double
+    private let started=ProcessInfo.processInfo.systemUptime
+    var elapsed:Double {ProcessInfo.processInfo.systemUptime-started}
+
+    // Take an independent reading while waiting for the player observer.
+    // A requested rate, a loaded range or an advancing wall clock is not proof.
+    @MainActor static func sample(_ player:AVPlayer,origin:Double,onlyPlaying:Bool=true)->Double? {
+        guard let item=player.currentItem,item.status == .readyToPlay,
+              (!onlyPlaying || player.timeControlStatus == .playing),origin.isFinite else{return nil}
+        let local=item.currentTime().seconds
+        guard local.isFinite,local>=0,(local+origin).isFinite else{return nil}
+        return local+origin
+    }
     private(set) var first:Double?
     func canPlayNow(local:Double,origin:Double,loaded:[Range<Double>])->Bool {
         guard local.isFinite,local>=0,origin.isFinite,anchor.isFinite,
@@ -34,6 +46,14 @@ struct ResumeCheck {
         return time-max(anchor,first)>=0.04
     }
 }
+// One automatic reconnect per unconfirmed resume. Only an intentional
+// new seek, a different stream or verified progress resets the budget.
+enum ResumeRecovery {
+    case normal, reconnecting, needsRetry
+    var canReconnect:Bool {self == .normal}
+    var needsFreshItem:Bool {self == .needsRetry}
+}
+
 // Wait for an actual mid-playback interruption, then realign once when
 // the player has buffered the same spot. Wall time qualifies the interruption
 // only. It is never added to a media timestamp or a stored timing preference.

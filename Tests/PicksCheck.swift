@@ -129,6 +129,19 @@ enum PicksCheck {
         m.panel?.cursor=m.panel!.items.firstIndex{$0.name=="More like this"}!
         m.select();try await wait(m)
         check(m.panel?.title=="More like "+picked.name,"movie contextual picks")
+        check(m.panel?.isPosters==true && m.panel!.titles.count==m.panel!.items.count,"related picks show posters")
+        check(zip(m.panel!.titles,m.panel!.items).allSatisfy{$1.name.hasPrefix($0.name+"  ·")},"poster and choice stay paired")
+        m.move(.down);m.move(.left);check(m.panel?.cursor==0,"poster row edges")
+        for _ in 0..<20 {m.move(.right)}
+        check(m.panel?.cursor==m.panel!.items.count-1 && m.panel!.cursor>0,"right reaches the last match")
+        let wanted=m.panel!.titles[1]
+        while m.panel!.cursor>1 {m.move(.left)}
+        m.select();try await wait(m)
+        check(m.detail?.title.id==wanted.id,"focused poster opens its own title")
+        m.back();check(m.detail?.title.id==picked.id,"back to the seed title")
+        m.current(m.detail!,m.actions(m.detail!).count-1)
+        m.panel?.cursor=m.panel!.items.firstIndex{$0.name=="More like this"}!
+        m.select();try await wait(m)
         m.select();try await wait(m)
         check(m.detail?.title.id != picked.id,"open related title")
         m.back();check(m.detail?.title.id==picked.id,"return to original movie")

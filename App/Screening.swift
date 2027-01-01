@@ -121,9 +121,10 @@ struct SubtitleCue {
     private var played=0.0
     private var floor=0.0
     private var lastTick=Date()
+    @Published private(set) var recovery=ResumeRecovery.normal
     private var resumeCheck:ResumeCheck?
     @Published private(set) var waitingForData=false
-    private var resumeTask:Task<Void,Never>?
+    private var resumeTask:Task<Void,Never>?,reconnectTimeout:Task<Void,Never>?
     private var muteTest=false
     private var spatialTrack:String?
     var title:Title {info.title}
@@ -220,41 +221,67 @@ struct SubtitleCue {
         guard let origin=stream?.source.origin,UIApplication.shared.applicationState == .active else{return false}
         return check.playBuffered(player,origin:origin)
     }
+    private func reconnect(){
+        // Save the confirmed media time, never an unverified HLS live edge.
+        destination=position
+        open(position,reconnecting:true)
+    }
+    private func offerRetry(){
+        // Retire the failed item before showing Retry. A late error or
+        // end notification from it must not dismiss the controls.
+        let menu=panel,edit=tuningPanel,infoVisible=showingInfo
+        stopStream();destination=nil;queuedJump=nil;busy=false
+        panel=menu;tuningPanel=edit;showingInfo=infoVisible
+        recovery = .needsRetry
+        paused=true;report("paused")
+        buttons=false;selected=0
+        issue=Self.retryMessage;reveal()
+    }
     func resumePlayback(){
         guard !closed,!busy,!ended,!paused,scrub==nil else{return}
+        if recovery.needsFreshItem {reconnect();return}
         cancelResumeCheck()
         let check=ResumeCheck(anchor:position),token=generation
         resumeCheck=check;lastTick=Date()
-        if issue==Self.retryMessage {issue=nil}
         let immediate=resumeBuffered(check)
         if !immediate {player.play()}
         waitingForData=player.timeControlStatus != .playing
-        // Keep the same player item. Buffer information can arrive late, so
-        // retry in place, never via open(), seekTo() or a new Plex request.
         guard resumeCheck != nil else{return}
         resumeTask=Task { [weak self] in
-            let deadline=ContinuousClock.now.advanced(by:.seconds(8))
             var restarted=immediate
-            do {
-                while ContinuousClock.now < deadline || UIApplication.shared.applicationState != .active {
-                    try await Task.sleep(for:.milliseconds(100))
-                    guard let self,!Task.isCancelled,self.generation==token,self.resumeCheck != nil,
-                          !self.closed,!self.paused,!self.ended,!self.busy,self.scrub==nil else{return}
-                    guard UIApplication.shared.applicationState == .active else{continue}
-                    if !restarted,self.player.timeControlStatus != .playing {
-                        restarted=self.resumeBuffered(check)
-                    }
+            var activeTime=0.0
+            var previous=check.elapsed
+            while !Task.isCancelled {
+                do {try await Task.sleep(for:.milliseconds(100))}catch{return}
+                guard let self,!Task.isCancelled,self.generation==token,
+                      !self.closed,!self.paused,!self.ended,!self.busy,self.scrub==nil else{return}
+                let elapsed=check.elapsed
+                defer {previous=elapsed}
+                guard UIApplication.shared.applicationState == .active else{continue}
+                // Don't count time spent suspended or waiting on a busy main actor.
+                activeTime+=min(0.25,max(0,elapsed-previous))
+                if let origin=self.stream?.source.origin,
+                   let sample=ResumeCheck.sample(self.player,origin:origin,onlyPlaying:self.resumeCheck != nil) {
+                    self.tick(sample,polled:true)
+                }else if self.resumeCheck != nil,!restarted {
+                    restarted=self.resumeBuffered(check)
                 }
-            }catch{return}
-            guard let self,!Task.isCancelled,self.generation==token,self.resumeCheck != nil,
-                  !self.closed,!self.paused,!self.ended,!self.busy,self.scrub==nil else{return}
-            self.cancelResumeCheck()
-            self.paused=true;self.player.pause();self.report("paused")
-            self.buttons=false;self.selected=0
-            self.issue=Self.retryMessage;self.reveal()
+                // If the observer is still silent, keep sampling for the
+                // timeline and captions, without running the timeout again.
+                guard self.resumeCheck != nil else{continue}
+                // Normal resumes always keep their item. Only replace a stream
+                // after eight active seconds without confirmed progress.
+                if activeTime>=8 {
+                    if self.recovery.canReconnect,self.panel==nil,self.tuningPanel==nil,!self.showingInfo {
+                        self.reconnect()
+                    }else{self.offerRetry()}
+                    return
+                }
+            }
         }
     }
     func stopStream(){
+        reconnectTimeout?.cancel();reconnectTimeout=nil
         cancelResumeCheck()
         resetCountdown();commitTask?.cancel();commitTask=nil;scrub=nil;tuningPanel=nil;showingInfo=false;panel=nil
         openingItem=false;bufferedSeek=nil;seekTimeout?.cancel();seekTimeout=nil;buttons=false
@@ -266,10 +293,24 @@ struct SubtitleCue {
         player.pause();player.replaceCurrentItem(with:nil)
         stream?.stop();stream=nil;subtitle=nil;cues.clear()
     }
-    private static let retryMessage="Playback stalled. Press OK to retry or choose More → Resync playback."
-    func open(_ at:Double) {
-        guard let file=info.file,!closed else{return}
+    private static let retryMessage="Couldn’t resume playback. Press OK to reconnect."
+    private func beginOpening(reconnecting:Bool){
         stopStream();busy=true;issue=nil;panel=nil;selected=0;ended=false;controls=false
+        recovery=reconnecting ? .reconnecting:.normal
+        guard reconnecting else{return}
+        // Bound the whole replacement, including a playlist or player item
+        // that never becomes ready and therefore never starts a seek timer.
+        let token=generation
+        reconnectTimeout=Task{[weak self] in
+            do {try await Task.sleep(for:.seconds(20))}catch{return}
+            guard let self,!Task.isCancelled,!self.closed,self.generation==token,
+                  self.busy,self.recovery == .reconnecting else{return}
+            self.offerRetry()
+        }
+    }
+    func open(_ at:Double,reconnecting:Bool=false) {
+        guard let file=info.file,!closed else{return}
+        beginOpening(reconnecting:reconnecting)
         let token=generation
         // position remains the last confirmed playhead until the new stream lands.
         let start=SeekGesture.bound(at,duration),src=MediaSource()
@@ -297,7 +338,7 @@ struct SubtitleCue {
         do {
             src.fileURL=try api.server.url(file.path)
             job=try Stream(source:src,key:"",path:"")
-        } catch {close("Couldn’t prepare that local file.");return}
+        } catch {fail(token,"Couldn’t prepare that local file.");return}
         stream=job;job.server.start()
         Task.detached(priority:.userInitiated){ [weak self] in
             let problem=src.play("",folder:job.folder.path,hdrOnly:false,start:start)
@@ -341,7 +382,11 @@ struct SubtitleCue {
             fail(token,"The server took too long to start this file.")
         }
     }
-    func fail(_ token:UUID,_ reason:String){if token==generation && !closed {close(reason)}}
+    func fail(_ token:UUID,_ reason:String){
+        guard token==generation,!closed else{return}
+        guard recovery == .reconnecting else{close(reason);return}
+        offerRetry()
+    }
     private func positionNewItem(_ token:UUID,target:Double,origin:Double,attempt:Int=0){
         guard token==generation,!closed,openingItem else{return}
         let gap=max(0,target-origin)
@@ -353,7 +398,7 @@ struct SubtitleCue {
         seekTimeout=Task { [weak self] in
             do {try await Task.sleep(nanoseconds:8_000_000_000)}catch{return}
             guard let self,self.generation==token,self.bufferedSeek==stamp else{return}
-            self.close("Seeking timed out. Reopen the title to resume.")
+            self.fail(token,"Seeking timed out. Reopen the title to resume.")
         }
         player.seek(to:CMTime(seconds:gap,preferredTimescale:600),toleranceBefore:.zero,toleranceAfter:.zero){[weak self] finished in
             Task{@MainActor in
@@ -367,7 +412,7 @@ struct SubtitleCue {
                     guard self.bufferedSeek==nil else{return}
                     self.positionNewItem(token,target:target,origin:origin,attempt:1)
                 } else {
-                    self.close("Couldn’t reach that position. Reopen the title to resume.")
+                    self.fail(token,"Couldn’t reach that position. Reopen the title to resume.")
                 }
             }
         }
@@ -390,7 +435,7 @@ struct SubtitleCue {
                 guard let self,self.generation==token else{return}
                 if item.status == .failed {
                     if self.retryWindowJump(){return}
-                    self.close(rendering ? "This output declined 7.1.4 playback. Reopen for standard audio." : "The Apple TV player could not open this track. Try another audio track.")
+                    self.fail(token,rendering ? "This output declined 7.1.4 playback. Reopen for standard audio." : "The Apple TV player could not open this track. Try another audio track.")
                 }
                 if item.status == .readyToPlay,self.openingItem,self.bufferedSeek==nil {
                     self.positionNewItem(token,target:target,origin:origin)
@@ -401,8 +446,8 @@ struct SubtitleCue {
             Task{@MainActor in
                 guard let self,self.generation==token else{return}
                 if self.retryWindowJump(){return}
-                if self.busy {self.close("The stream ended during a seek. Reopen the title to resume.");return}
-                if self.position+8<self.title.duration {self.close("The file ended early. Reopen it to resume.");return}
+                if self.busy {self.fail(token,"The stream ended during a seek. Reopen the title to resume.");return}
+                if self.position+8<self.title.duration {self.fail(token,"The file ended early. Reopen it to resume.");return}
                 self.position=self.duration;self.report("stopped");self.announced=false
                 self.stopStream();self.ended=true
                 self.info.title.watched=true;self.info.title.offset=0
@@ -423,6 +468,7 @@ struct SubtitleCue {
     }
     func ready(_ token:UUID,at target:Double){
         guard token==generation,!closed else{return}
+        reconnectTimeout?.cancel();reconnectTimeout=nil
         openingItem=false;position=target;floor=target
         if destination != nil {announced=true;last=played}
         busy=false;destination=nil;lastTick=Date()
@@ -444,7 +490,7 @@ struct SubtitleCue {
             resumePlayback()
         }else{player.play()}
     }
-    func tick(_ sec:Double){
+    func tick(_ sec:Double,polled:Bool=false){
         guard !paused,scrub==nil,sec+0.3>=floor else{return}
         let state=player.timeControlStatus
         // Reflect an interruption initiated by tvOS as well as a remote click.
@@ -455,10 +501,14 @@ struct SubtitleCue {
         }
         let waiting=state != .playing
         if waitingForData != waiting {waitingForData=waiting}
-        if resumeCheck != nil {
-            guard player.timeControlStatus == .playing,resumeCheck?.advanced(to:sec,after:Date().timeIntervalSince(lastTick))==true else{return}
-            cancelResumeCheck()
+        if let elapsed=resumeCheck?.elapsed {
+            guard state == .playing,resumeCheck?.advanced(to:sec,after:elapsed)==true else{return}
+            if polled {resumeCheck=nil}else{cancelResumeCheck()}
+            if recovery != .normal {recovery = .normal}
             last=played-10
+        }else if !polled,resumeTask != nil {
+            // The periodic observer is delivering again.
+            resumeTask?.cancel();resumeTask=nil
         }
         floor=0
         // Refresh captions at the media clock rate. Avoid rebuilding the full
@@ -520,7 +570,7 @@ struct SubtitleCue {
             }
             report("paused")
         }
-        reveal()
+        if !busy {reveal()}
     }
     func resetCountdown(){
         countdownTask?.cancel();countdownTask=nil;countdown=nil
@@ -544,6 +594,8 @@ struct SubtitleCue {
     func seekTo(_ goal:Double,quickSkip:Bool=false){
         guard !closed,!busy,goal.isFinite else{return}
         cancelResumeCheck()
+        recovery = .normal
+        if issue==Self.retryMessage {issue=nil}
         let target=SeekGesture.bound(goal,duration)
         destination=target
         selected=0;buttons=false
@@ -708,7 +760,11 @@ struct Theatre:View {
                 ZStack{
                     Color.black.opacity(0.001)
                     let hasMenu=session.panel != nil || session.tuningPanel != nil || session.showingInfo
-                    if session.busy {VStack(spacing:29){ProgressView();Text(session.title.display).font(.system(size:39,weight:.semibold));Text((session.queuedJump ?? session.destination).map{"Jumping to "+DisplayTime.format($0)} ?? "Opening original file").font(.system(size:25))}}
+                    if session.busy,session.recovery == .reconnecting {
+                        Text(session.paused ? "Paused · Reconnecting…" : "Reconnecting…")
+                            .font(.system(size:29,weight:.semibold))
+                    }
+                    else if session.busy {VStack(spacing:29){ProgressView();Text(session.title.display).font(.system(size:39,weight:.semibold));Text((session.queuedJump ?? session.destination).map{"Jumping to "+DisplayTime.format($0)} ?? "Opening original file").font(.system(size:25))}}
                     else if hasMenu {
                         // One sheet at a time. Leave a clear strip below it for
                         // dialogue, even between cues so controls stay still.
@@ -803,7 +859,7 @@ struct Theatre:View {
                     if session.buttons {
                         Text("↑  Timeline")
                     } else {
-                        Text(session.paused ? "OK to resume" : "OK to pause")
+                        Text(session.recovery.needsFreshItem ? "OK to reconnect" : session.paused ? "OK to resume" : "OK to pause")
                         Text("↑  Scrub    ↓  Controls").foregroundStyle(.white.opacity(0.8))
                     }
                 }

@@ -17,7 +17,7 @@ enum FocusLabels {
             let position="\(menu.cursor-group.rows.lowerBound+1) of \(group.rows.count)"
             return phrase([menu.title,group.name,entry.name,entry.value ?? "",position])
         }
-        let hint=menu.isIndex ? menu.indexTitles[menu.cursor]:""
+        let hint=menu.isIndex ? menu.indexTitles[menu.cursor]:menu.isPosters ? menu.titles[menu.cursor].summary:""
         let state=entry.icon=="checkmark" && entry.name != "Done" ? "Selected":""
         let position=menu.items.count>1 ? "\(menu.cursor+1) of \(menu.items.count)":""
         return phrase([menu.title,entry.name,state,hint,position,menu.note ?? ""])

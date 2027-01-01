@@ -212,6 +212,61 @@ struct MenuView:View {
         }.foregroundStyle(.white)
     }
 }
+// A full page for "More like this". The focused match shows its artwork and
+// synopsis above one row of posters, so nobody has to choose from names alone.
+struct SimilarView:View {
+    let menu:SheetMenu
+    let api:PlexAPI
+    var revisions=[String:Int]()
+    static let posterWidth:CGFloat=220
+    static let gap:CGFloat=29
+    private var selected:Title? {menu.titles.indices.contains(menu.cursor) ? menu.titles[menu.cursor]:nil}
+    var body:some View {
+        ZStack(alignment:.topLeading) {
+            Color.ink
+            if let t=selected {
+                Artwork(api:api,key:t.art,wide:true,online:t.online)
+                    .frame(width:1216,height:684)
+                    .overlay(LinearGradient(stops:[.init(color:.ink,location:0),.init(color:.ink.opacity(0.75),location:0.14),.init(color:.clear,location:0.50)],startPoint:.leading,endPoint:.trailing))
+                    .overlay(LinearGradient(stops:[.init(color:.clear,location:0.45),.init(color:.ink,location:0.99)],startPoint:.top,endPoint:.bottom))
+                    .offset(x:704)
+                description(t).offset(x:90,y:150)
+            }
+            VStack(alignment:.leading,spacing:6) {
+                Text(menu.title).font(.system(size:38,weight:.bold)).lineLimit(1).minimumScaleFactor(0.7)
+                if let note=menu.note {
+                    Text(note).font(.system(size:24,weight:.medium)).foregroundStyle(.white.opacity(0.76))
+                }
+            }.shadow(color:.black.opacity(0.6),radius:5,y:2)
+                .frame(width:1100,alignment:.leading).offset(x:90,y:48)
+            HStack(alignment:.top,spacing:Self.gap) {
+                ForEach(menu.titles.indices,id:\.self) {i in poster(menu.titles[i],hot:i==menu.cursor)}
+            }.offset(x:90,y:624)
+        }.frame(width:1920,height:1080,alignment:.topLeading).foregroundStyle(.white)
+    }
+    private func description(_ t:Title)->some View {
+        VStack(alignment:.leading,spacing:16) {
+            Text(t.display).font(.system(size:62,weight:.heavy)).lineLimit(2).minimumScaleFactor(0.6)
+            Text(menu.facts(t)).font(.system(size:27,weight:.semibold)).foregroundStyle(Color.amber)
+                .lineLimit(1).minimumScaleFactor(0.76)
+            Text(t.summary.isEmpty ? "Plex has no description for this title.":t.summary)
+                .font(.system(size:28)).lineSpacing(5).lineLimit(6).foregroundStyle(.white.opacity(0.88))
+        }.shadow(color:.black.opacity(0.55),radius:5,y:2)
+            .frame(width:900,height:440,alignment:.topLeading)
+    }
+    private func poster(_ t:Title,hot:Bool)->some View {
+        VStack(alignment:.leading,spacing:14) {
+            Artwork(api:api,key:t.libraryPoster,online:t.online,revision:revisions[t.id] ?? 0,fullCover:true,fallbackArt:t.art)
+                .frame(width:Self.posterWidth,height:Self.posterWidth*1.5)
+                .clipShape(RoundedRectangle(cornerRadius:14))
+                .overlay(RoundedRectangle(cornerRadius:14).strokeBorder(.white.opacity(0.10)))
+                .overlay(RoundedRectangle(cornerRadius:19).inset(by:-5).stroke(hot ? Color.white:.clear,lineWidth:5))
+            Text(t.display).font(.system(size:25,weight:hot ? .bold:.medium))
+                .foregroundStyle(hot ? Color.amber:Color.white.opacity(0.88))
+                .lineLimit(2).minimumScaleFactor(0.84)
+        }.frame(width:Self.posterWidth,alignment:.leading)
+    }
+}
 private struct SettingsPanel:View {
     let menu:SheetMenu
     let group:SettingsGroup
@@ -370,7 +425,10 @@ struct Cinema:View {
                 }
                 if let editor=model.sidebarEditor {SidebarEditorView(editor:editor)}
                 if let w=model.watch {WatchView(watch:w,api:model.api,sections:model.sections,listed:model.personal.contains(w.title))}
-                if let panel=model.panel{MenuView(menu:panel)}
+                if let panel=model.panel {
+                    if panel.isPosters {SimilarView(menu:panel,api:model.api,revisions:model.artworkRevision)}
+                    else {MenuView(menu:panel)}
+                }
                 if let sheet=model.synopsis {SynopsisView(content:sheet,api:model.api)}
                 if let menu=model.trailers {TrailerPanel(menu:menu)}
                 if let menu=model.repair {RepairView(menu:menu,api:model.api)}

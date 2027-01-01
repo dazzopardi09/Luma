@@ -229,6 +229,18 @@ import Foundation
         precondition(!landing.advanced(to:120.55,after:0))
         precondition(!landing.advanced(to:120.55,after:3.8))
         precondition(landing.advanced(to:121,after:3.9))
+        var noObserver=ResumeCheck(anchor:120)
+        precondition(!noObserver.advanced(to:120.1,after:0.1))
+        precondition(noObserver.advanced(to:120.2,after:0.2))
+        var stuck=ResumeCheck(anchor:120)
+        for n in 0...90 {
+            precondition(!stuck.advanced(to:120,after:Double(n)/10))
+            precondition(!stuck.advanced(to:180,after:Double(n)/10))
+        }
+        precondition(ResumeRecovery.normal.canReconnect && !ResumeRecovery.normal.needsFreshItem)
+        precondition(!ResumeRecovery.reconnecting.canReconnect && !ResumeRecovery.reconnecting.needsFreshItem)
+        precondition(!ResumeRecovery.needsRetry.canReconnect && ResumeRecovery.needsRetry.needsFreshItem)
+        print("PASS resume samples, stationary clock, jumps and bounded reconnect policy")
         let route=Screening(t)
         for i in 1...20 {
             if i % 3 == 0 {route.playPause()} else {route.select()}

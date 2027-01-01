@@ -205,6 +205,14 @@ struct SheetMenu {
     var advisorPrompt:String?
     var cursor=0
     var indexTitles=[String]()
+    // Matches shown as posters with a synopsis, one title for each choice.
+    var titles=[Title]()
+    var isPosters:Bool {!titles.isEmpty && items.count==titles.count}
+    func facts(_ t:Title)->String {
+        // "Also Drama" repeats the genre beside it. Keep a shared actor or director.
+        let reason=t.pickReason.hasPrefix("Also ") ? "":t.pickReason
+        return [t.year,t.badge,t.genres.prefix(2).joined(separator:", "),reason].filter{!$0.isEmpty}.joined(separator:"  ·  ")
+    }
     static let width=7
     var isIndex:Bool {!indexTitles.isEmpty && items.count==indexTitles.count}
     mutating func move(_ d:Direction){
@@ -216,6 +224,11 @@ struct SheetMenu {
                 if groups.indices.contains(next) {cursor=groups[next].rows.lowerBound}
                 return
             }
+        }
+        if isPosters {
+            if d == .left {cursor=max(0,cursor-1)}
+            if d == .right {cursor=min(items.count-1,cursor+1)}
+            return
         }
         if isIndex {
             let width=Self.width

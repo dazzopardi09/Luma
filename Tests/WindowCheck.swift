@@ -32,9 +32,9 @@ final class Window:@unchecked Sendable {
 @main struct WindowCheck {
     // Use the same in-place resume as the tvOS session, with real local HLS
     // and a non-zero media origin. No seeking or replacing the item.
-    @MainActor static func checkResume(_ player:AVPlayer,_ item:AVPlayerItem) async throws {
+    @MainActor static func checkResume(_ player:AVPlayer,_ item:AVPlayerItem,holds:[Int]=[120,240,120,5000,120,240,120,240]) async throws {
         var latencies=[Int]()
-        for hold in [120,240,120,5000,120,240,120,240] {
+        for hold in holds {
             player.pause()
             let pause=item.currentTime().seconds
             try await Task.sleep(for:.milliseconds(hold))
@@ -51,7 +51,7 @@ final class Window:@unchecked Sendable {
                 guard player.currentItem === item, player.isMuted,!player.isExternalPlaybackActive,
                       t>=pause-0.08,t-pause<=elapsed+0.12 else{throw Failure.clock}
                 if t-pause>=1.0/24.0,firstAdvance==nil {firstAdvance=Int((elapsed*1000).rounded())}
-                if player.timeControlStatus == .playing,check.advanced(to:t+180,after:elapsed),let firstAdvance {
+                if let sample=ResumeCheck.sample(player,origin:180),check.advanced(to:sample,after:elapsed),let firstAdvance {
                     latencies.append(firstAdvance)
                     break
                 }
@@ -79,7 +79,7 @@ final class Window:@unchecked Sendable {
         player.replaceCurrentItem(with:item)
         defer{clock.stop();player.pause();player.replaceCurrentItem(with:nil)}
         var started=false,lastProgress=ProcessInfo.processInfo.systemUptime
-        var stalls=0,waiting=false,checked=false
+        var stalls=0,waiting=false,checked=false,rolled=false
         for _ in 0..<1300 {
             try await Task.sleep(for:.milliseconds(100))
             guard item.status != .failed,player.isMuted,!player.isExternalPlaybackActive else{throw Failure.playback}
@@ -101,8 +101,17 @@ final class Window:@unchecked Sendable {
                 guard ok,abs(player.currentTime().seconds-goal)<0.5 else{throw Failure.seek}
                 prior=goal
             }
+            if !rolled,current>60,player.timeControlStatus == .playing {
+                let list=try String(contentsOf:source.appendingPathComponent("play.m3u8"),encoding:.utf8)
+                let sequence=list.split(separator:"\n").first{$0.hasPrefix("#EXT-X-MEDIA-SEQUENCE:")}
+                guard let sequence,let low=Int(sequence.dropFirst("#EXT-X-MEDIA-SEQUENCE:".count)),low>0 else{throw Failure.clock}
+                try await checkResume(player,item,holds:[9500])
+                lastProgress=ProcessInfo.processInfo.systemUptime
+                rolled=true
+                print("PASS resume after a long pause in a rolled playlist")
+            }
             if current>76 {
-                guard checked,skipped,abs(item.currentTime().seconds-current)<0.2 else{throw Failure.clock}
+                guard checked,skipped,rolled,abs(item.currentTime().seconds-current)<0.2 else{throw Failure.clock}
                 guard clock.realignments==0 else{throw Failure.clock}
                 print("PASS rolling playlist, backward seek, source origin and 76s milestone. Waits after startup including seek:",stalls);return
             }

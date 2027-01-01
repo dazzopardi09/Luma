@@ -2,7 +2,7 @@
 
 Search your Plex library and Australian streaming listings with one remote. Play your own films and shows in Luma, or open a title in the provider’s app where supported.
 
-**Public beta · Build 87 · tvOS 18+**
+**Public beta · Build 89 · tvOS 18+**
 
 [See it in action](#watch-luma-in-action) · [Set up with AI](#set-up-luma-with-ai) · [Check your setup](#what-you-need) · [Install Luma](INSTALL.md) · [Set up Shield and Plex](INSTALL.md#shield-and-receiver) · [Get the PDF](docs/guide/Luma-Installation-Guide.pdf)
 
@@ -10,11 +10,12 @@ Search your Plex library and Australian streaming listings with one remote. Play
 
 *Illustration with fictional titles and AI-generated artwork.*
 
-## What’s new in build 87
+## What’s new in build 89
 
-- **One click to pause or resume.** During a film or episode, click the centre button (OK) with the controls hidden or the timeline showing. The timeline shows **Playing**, **Paused** or **Buffering**.
-- **Keep your place.** Buffered video resumes in the same player without a seek or reload. Press **Up** on the timeline to scrub, then **OK** to play from the preview or **Back** to cancel.
-- **Fewer interruptions.** If a download briefly drops out, Luma retries the missing part of the file up to twice. A prolonged outage can still interrupt playback.
+- **See what each suggestion is about.** **More like this** now opens a full screen with artwork, a short summary and a row of posters. Move left or right to browse, then press **OK** to open a title.
+- **Fewer false stalls.** When you press OK to resume, Luma checks the player’s position directly if progress updates are late. Buffered playback still resumes in place.
+- **Recovery at your last confirmed position.** If Luma can’t confirm progress for eight active seconds after a resume or seek, it tries one fresh stream. If a menu is open, Luma waits for you to return to the timeline. If prompted, press **OK** to reconnect. A prolonged outage can still stop playback.
+- **Stay in control.** Press **OK** during reconnection to pause when the picture returns. Press **Up** on the timeline to scrub or **Down** for controls.
 
 ## Software updates
 

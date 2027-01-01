@@ -2384,6 +2384,7 @@ extension Catalog {
             self.display("More like "+seed.name,result.titles.map{item in
                 Choice(item.name+"  ·  "+(item.year.isEmpty ? item.pickReason:item.year),item.type=="show" ? "tv":"film"){self.show(item)}
             })
+            self.panel?.titles=result.titles.map(self.safe)
             self.panel?.note="Picked for you from your unwatched library"
         }
     }
